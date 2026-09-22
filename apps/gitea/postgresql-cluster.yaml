@@ -19,3 +19,25 @@ spec:
       owner: gitea
       secret:
         name: postgresql-auth   # created manually, see below
+  # CNPG's own native backup mechanism (barmanObjectStore, in-tree - deprecated
+  # as of CNPG 1.26/removal planned 1.30, but still the standard method on the
+  # 1.25.1 operator running here) - the actual irreplaceable data (issues,
+  # PRs, users, settings) lives in this Postgres cluster, not on the plain
+  # gitea-shared-storage PVC k8up covers instead (see backup-schedule.yaml).
+  # Reuses the same "k8up" S3 bucket/credentials, own path prefix.
+  backup:
+    barmanObjectStore:
+      destinationPath: "s3://k8up/gitea-pg"
+      endpointURL: "https://fra.fuga.cloud:8080"
+      s3Credentials:
+        accessKeyId:
+          name: k8up-s3-credentials   # created manually
+          key: access-key-id
+        secretAccessKey:
+          name: k8up-s3-credentials
+          key: secret-access-key
+      wal:
+        compression: gzip
+      data:
+        compression: gzip
+    retentionPolicy: "30d"

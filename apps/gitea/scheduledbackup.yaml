@@ -1,0 +1,14 @@
+# Note: CNPG's ScheduledBackup uses a 6-field cron (seconds first),
+# unlike a Kubernetes CronJob's 5-field format.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: gitea-postgresql-backup
+  namespace: gitea
+spec:
+  schedule: "0 0 1 * * *"   # 01:00 daily, ahead of the 02:00 k8up file backup
+  backupOwnerReference: self
+  method: barmanObjectStore
+  immediate: true   # also run once immediately on first apply, to validate the S3 target works without waiting for 01:00
+  cluster:
+    name: postgresql

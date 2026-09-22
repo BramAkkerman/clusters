@@ -1,0 +1,49 @@
+# k8up (restic-based) backup of Gitea's plain-file PVC only
+# (gitea-shared-storage - git repo data, LFS, attachments, avatars). The
+# relational data (issues, PRs, users, settings) lives in the CNPG
+# Postgres cluster (postgresql-1 PVC) - deliberately NOT covered here,
+# since a raw filesystem/restic backup of a live Postgres data directory
+# isn't a valid restore point. See postgresql-cluster.yaml's
+# barmanObjectStore backup instead - CNPG's own native mechanism for
+# that PVC. (k8up itself is installed in the other cluster/repo -
+# infrastructure/emk/k8up in the `clusters` GitHub repo - this Schedule
+# just targets this namespace the same way apps/opencloud and
+# apps/dawarich do in the `personal`/`apps` Gitea repo.)
+apiVersion: k8up.io/v1
+kind: Schedule
+metadata:
+  name: gitea-backup
+  namespace: gitea
+spec:
+  backend:
+    repoPasswordSecretRef:
+      name: k8up-repo-password   # created manually
+      key: password
+    s3:
+      endpoint: https://fra.fuga.cloud:8080
+      bucket: k8up/gitea   # shared "k8up" bucket, own prefix per app
+      accessKeyIDSecretRef:
+        name: k8up-s3-credentials   # created manually
+        key: access-key-id
+      secretAccessKeySecretRef:
+        name: k8up-s3-credentials
+        key: secret-access-key
+  backup:
+    schedule: "0 2 * * *"
+    failedJobsHistoryLimit: 3
+    successfulJobsHistoryLimit: 3
+    podSecurityContext:
+      fsGroup: 1000
+      runAsUser: 1000
+      # gitea-shared-storage is group-owned git:git (1000:1000), some
+      # subdirs mode 0770 with no "other" read access - same class of
+      # permission gap confirmed and fixed for OpenCloud's PVC, see
+      # apps/opencloud/backup-schedule.yaml.
+  check:
+    schedule: "0 3 * * 0"
+  prune:
+    schedule: "0 4 * * 0"
+    retention:
+      keepDaily: 14
+      keepWeekly: 8
+      keepMonthly: 6
