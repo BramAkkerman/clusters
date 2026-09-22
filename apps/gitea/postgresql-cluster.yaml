@@ -25,6 +25,16 @@ spec:
   # PRs, users, settings) lives in this Postgres cluster, not on the plain
   # gitea-shared-storage PVC k8up covers instead (see backup-schedule.yaml).
   # Reuses the same "k8up" S3 bucket/credentials, own path prefix.
+  #
+  # postgresql-1's PVC is annotated k8up.io/backup: "false" (applied live,
+  # not here - CNPG's Cluster CRD has no field for PVC annotations,
+  # confirmed as of 1.25). Load-bearing, not just documentation: this k8up
+  # operator has BACKUP_SKIP_WITHOUT_ANNOTATION=false, so it backs up
+  # every PVC in an annotated namespace by default (RWO included) unless
+  # explicitly excluded - confirmed the hard way when a test backup swept
+  # up Vaultwarden's live SQLite PVC too (apps/vaultwarden/README.md,
+  # personal repo). If this annotation ever goes missing, re-apply it
+  # manually - no GitOps source of truth for this one field.
   backup:
     barmanObjectStore:
       destinationPath: "s3://k8up/gitea-pg"
