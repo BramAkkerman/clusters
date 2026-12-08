@@ -1,0 +1,15 @@
+# Nightly base backup of Zitadel's Postgres to s3://k8up/zitadel-pg (WAL is
+# archived continuously in between, see postgresql-cluster.yaml).
+# CNPG's ScheduledBackup uses a 6-field cron (seconds first).
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: zitadel-postgresql-backup
+  namespace: zitadel
+spec:
+  schedule: "0 30 1 * * *"   # 01:30 daily (VM clock, UTC)
+  backupOwnerReference: self
+  method: barmanObjectStore
+  immediate: true   # one backup right after the first apply, to validate the S3 target
+  cluster:
+    name: postgresql

@@ -9,7 +9,8 @@ metadata:
   namespace: backup-check
 data:
   check.py: |
-    import json, os, re, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+    import hashlib, hmac, json, os, re, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+    import xml.etree.ElementTree as ET
     from datetime import datetime, timedelta, timezone
 
     API = os.environ.get("API", "https://kubernetes.default.svc")
@@ -21,6 +22,10 @@ data:
     # restic errors that are expected and harmless, see k8up/README.md
     EXPECTED = re.compile(r"/lost\+found$|/wg-easy-data/wg0\.conf$")
     DUMP_CRONJOBS = os.environ.get("DUMP_CRONJOBS", "").split()
+    # CNPG clusters outside this cluster (zitadel-vm), checked in S3 directly:
+    # "<destinationPath prefix>/<cluster name>" entries
+    S3_PG = os.environ.get("S3_PG", "").split()
+    WAL_MAX = timedelta(hours=6)   # CNPG forces a WAL switch every 5 min when there is any activity
 
     ctx, hdr = None, {}
     if API.startswith("https"):
@@ -136,6 +141,88 @@ data:
         else:
             ok.append(f"{ref} {age(good)}")
 
+    # --- S3 (SigV4, stdlib only) ---
+    S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "https://fra.fuga.cloud:8080")
+    S3_BUCKET = os.environ.get("S3_BUCKET", "k8up")
+    S3_REGION = "us-east-1"   # Ceph RGW accepts it; Fuga has no real region name (see vaultwarden README)
+    NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
+
+    def s3_get(path, query):
+        ak, sk = os.environ["S3_ACCESS_KEY"], os.environ["S3_SECRET_KEY"]
+        host = urllib.parse.urlsplit(S3_ENDPOINT).netloc
+        now = datetime.now(timezone.utc)
+        amzdate, day = now.strftime("%Y%m%dT%H%M%SZ"), now.strftime("%Y%m%d")
+        q = "&".join(f"{urllib.parse.quote(k, safe='-_.~')}={urllib.parse.quote(str(v), safe='-_.~')}"
+                     for k, v in sorted(query.items()))
+        payload = hashlib.sha256(b"").hexdigest()
+        canon_path = urllib.parse.quote(path, safe="/-_.~")
+        headers = f"host:{host}\nx-amz-content-sha256:{payload}\nx-amz-date:{amzdate}\n"
+        signed = "host;x-amz-content-sha256;x-amz-date"
+        creq = f"GET\n{canon_path}\n{q}\n{headers}\n{signed}\n{payload}"
+        scope = f"{day}/{S3_REGION}/s3/aws4_request"
+        sts = f"AWS4-HMAC-SHA256\n{amzdate}\n{scope}\n{hashlib.sha256(creq.encode()).hexdigest()}"
+        k = ("AWS4" + sk).encode()
+        for part in (day, S3_REGION, "s3", "aws4_request"):
+            k = hmac.new(k, part.encode(), hashlib.sha256).digest()
+        sig = hmac.new(k, sts.encode(), hashlib.sha256).hexdigest()
+        req = urllib.request.Request(S3_ENDPOINT + canon_path + ("?" + q if q else ""), headers={
+            "x-amz-date": amzdate, "x-amz-content-sha256": payload,
+            "Authorization": f"AWS4-HMAC-SHA256 Credential={ak}/{scope}, SignedHeaders={signed}, Signature={sig}"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read()
+
+    def s3_ls(prefix, delimiter=True):
+        """Returns (subprefixes, [(key, last_modified)]) for one listing page set."""
+        dirs, objs, token = [], [], None
+        while True:
+            q = {"list-type": "2", "prefix": prefix}
+            if delimiter:
+                q["delimiter"] = "/"
+            if token:
+                q["continuation-token"] = token
+            x = ET.fromstring(s3_get(f"/{S3_BUCKET}", q))
+            dirs += [e.findtext(f"{NS}Prefix") for e in x.findall(f"{NS}CommonPrefixes")]
+            objs += [(e.findtext(f"{NS}Key"), datetime.fromisoformat(e.findtext(f"{NS}LastModified").replace("Z", "+00:00")))
+                     for e in x.findall(f"{NS}Contents")]
+            token = x.findtext(f"{NS}NextContinuationToken")
+            if x.findtext(f"{NS}IsTruncated") != "true" or not token:
+                return dirs, objs
+
+    def barman_state(prefix):
+        """prefix like 'zitadel-pg/postgresql'. Returns (last DONE base backup end, newest WAL time)."""
+        base_dirs, _ = s3_ls(f"{prefix}/base/")
+        base_end = None
+        for d in sorted(base_dirs, reverse=True)[:3]:
+            info = s3_get(f"/{S3_BUCKET}/{d}backup.info", {}).decode()
+            kv = dict(l.split("=", 1) for l in info.splitlines() if "=" in l)
+            if kv.get("status") == "DONE" and kv.get("end_time"):
+                base_end = datetime.fromisoformat(kv["end_time"].strip())
+                break
+        wal_dirs, _ = s3_ls(f"{prefix}/wals/")
+        wal_last = None
+        if wal_dirs:
+            _, objs = s3_ls(sorted(wal_dirs)[-1], delimiter=False)
+            if objs:
+                wal_last = max(t for _, t in objs)
+        return base_end, wal_last
+
+
+    # 4. CNPG clusters on other machines (zitadel-vm): read their barman backup
+    #    layout in S3 - last finished base backup and newest archived WAL file.
+    for p in S3_PG:
+        try:
+            base, wal = barman_state(p)
+        except Exception as e:
+            problems.append(f"s3 {p}: {e}")
+            continue
+        name = p.split("/")[0]
+        if not base or NOW - base > DAY:
+            problems.append(f"{name}: last base backup {age(base) + ' ago' if base else 'missing'}")
+        elif not wal or NOW - wal > WAL_MAX:
+            problems.append(f"{name}: newest WAL {age(wal) + ' ago' if wal else 'missing'}")
+        else:
+            ok.append(f"{name} base {age(base)}, wal {age(wal)}")
+
     report = ("DOWN: " + "; ".join(problems)) if problems else f"OK: {len(ok)} checks"
     print(report)
     for line in ok:
@@ -179,6 +266,19 @@ spec:
                     media/media-config-db-dump media/jellyfin-db-dump
                     uptime-kuma/db-dump jellyseerr/db-dump wireguard/db-dump
                     freegamesbot/db-dump vaultwarden/vaultwarden-backup
+                # CNPG clusters outside this cluster, checked in S3 (barman layout)
+                - name: S3_PG
+                  value: zitadel-pg/postgresql
+                - name: S3_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: k8up-s3-credentials   # from OpenBao, see external-secret.yaml
+                      key: access-key-id
+                - name: S3_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: k8up-s3-credentials
+                      key: secret-access-key
                 - name: PUSH_URL
                   valueFrom:
                     secretKeyRef:

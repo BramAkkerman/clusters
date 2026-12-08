@@ -13,6 +13,10 @@ What it checks (`cronjob.yaml`, script inline):
   `wg0.conf`, see `../k8up/README.md`).
 - **CNPG Postgres** (Gitea, Dawarich): `ContinuousArchiving` is True and the
   last completed base backup is newer than 26h.
+- **CNPG clusters on other machines** (`S3_PG`, now Zitadel on
+  zitadel-vm): read straight from the bucket (stdlib SigV4, no extra
+  image): the newest `DONE` base backup must be newer than 26h and the
+  newest archived WAL file newer than 6h.
 - **SQLite dump CronJobs** listed in `DUMP_CRONJOBS`: last success newer than
   26h and the last scheduled run didn't fail. **Add new dump CronJobs to
   that list.**

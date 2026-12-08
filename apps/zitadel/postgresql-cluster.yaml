@@ -22,3 +22,28 @@ spec:
       owner: zitadel
       secret:
         name: postgresql-auth
+  # CNPG's own backup to S3 (barmanObjectStore, in-tree; same as Gitea and
+  # Dawarich on the ak cluster, supported by the 1.25.1 operator here):
+  # continuous WAL archiving + a nightly base backup (scheduledbackup.yaml),
+  # so this can be restored to any point in the last 30 days. Added
+  # 2026-12-08 - before that Zitadel's database lived only on this VM's
+  # local disk. Same "k8up" bucket/credentials as the ak cluster, own prefix.
+  # k8up-s3-credentials is created by hand on this VM (no ESO here), from
+  # OpenBao shared/k8up-s3-credentials - see the ak cluster's
+  # infrastructure/emk/k8up/README.md, "Zitadel (zitadel-vm)".
+  backup:
+    barmanObjectStore:
+      destinationPath: "s3://k8up/zitadel-pg"
+      endpointURL: "https://fra.fuga.cloud:8080"
+      s3Credentials:
+        accessKeyId:
+          name: k8up-s3-credentials
+          key: access-key-id
+        secretAccessKey:
+          name: k8up-s3-credentials
+          key: secret-access-key
+      wal:
+        compression: gzip
+      data:
+        compression: gzip
+    retentionPolicy: "30d"

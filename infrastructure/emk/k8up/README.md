@@ -32,12 +32,35 @@ with one prefix (= one restic repository) per app.
 | freegamesbot | `k8up/freegamesbot` | bot DB, config | SQLite dump | apps `freegamesbot/README.md` |
 | Technitium | `k8up/technitium` | DNS config, stats | plain | apps `technitium/README.md` |
 | Filestash | `k8up/filestash` | config, shares | plain | apps `filestash/README.md` |
+| Zitadel (zitadel-vm) | `k8up/zitadel-pg` | Postgres: users, every OIDC app | CNPG barman | below |
 
 No backup on purpose: cividle (saves are in Steam Cloud, the rest is
 re-downloadable Steam/Flatpak), homepage and yopass (stateless), and media's
 downloads, rclone cache and transcodes volumes (disposable).
 
-## Patterns
+## Zitadel (zitadel-vm)
+
+Zitadel's Postgres runs on the separate `zitadel-vm` k3s box, not this
+cluster: no k8up, no ESO there. Since 2026-12-08 its CNPG `Cluster`
+(`apps/zitadel/postgresql-cluster.yaml`) archives WAL continuously and
+takes a nightly base backup (`apps/zitadel/scheduledbackup.yaml`, 01:30
+UTC) to `s3://k8up/zitadel-pg`, retention 30 days (point-in-time restore).
+Before that the database lived only on the VM's local disk.
+
+The S3 credentials Secret is hand-made on the VM, copied from this
+cluster without printing it:
+
+    kubectl --context ak-oidc -n gitea get secret k8up-s3-credentials -o json \
+      | jq '{apiVersion:"v1",kind:"Secret",type:"Opaque",metadata:{name:"k8up-s3-credentials",namespace:"zitadel"},data:.data}' \
+      | kubectl --context zitadel-vm apply -f -
+
+`../backup-check/` checks it from here by reading the bucket (newest base
+backup and WAL file). Restore = a new CNPG `Cluster` with
+`bootstrap.recovery` from that object store (optionally a
+`recoveryTarget` time), plus the masterkey from sops
+(`secrets/zitadel.yaml` in the personal repo): without the masterkey the
+database's encrypted secrets are unreadable.
+
 
 - **Plain**: k8up backs up the PVC's files as they are. Fine for config
   files that are rarely written.
