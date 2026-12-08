@@ -90,7 +90,7 @@ key**. On a fresh install:
 1. Create `openbao-unseal-key` from `secrets/openbao.yaml` (same key and
    `current_key_id`), deploy, `bao operator init` the empty node (throwaway
    root token).
-2. Get the snapshot: `restic -r s3:https://fra.fuga.cloud:8080/k8up/openbao dump latest /openbao-openbao-0-openbao.snap > openbao.snap`
+2. Get the snapshot: `restic -r s3:https://fra.fuga.cloud:8080/k8up/openbao dump latest /openbao-openbao.snap > openbao.snap`
    (run `restic snapshots` first for the exact file name).
 3. `kubectl cp` it into the pod and run
    `bao operator raft snapshot restore -force /tmp/openbao.snap` with the
