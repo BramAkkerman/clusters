@@ -61,6 +61,20 @@ backup and WAL file). Restore = a new CNPG `Cluster` with
 (`secrets/zitadel.yaml`, in this repo and in the personal repo): without
 the masterkey the database's encrypted secrets are unreadable.
 
+**Restore test (2026-12-08, passed).** A throwaway CNPG `Cluster`
+`restore-test` in the `zitadel` namespace with `bootstrap.recovery` from an
+`externalClusters` entry (`barmanObjectStore`, `destinationPath:
+s3://k8up/zitadel-pg`, `serverName: postgresql`, the same S3 Secret) and
+**no** `backup:` section of its own (so it can't write into the live
+backup path). Healthy about a minute later (3 GB). Compared with the live
+database: identical event count (1992) and aggregates (511) up to the
+newest restored event, identical size, and identical rows in the main
+projections (18 apps, 6 projects, 5 project roles, 4 users, 3 user
+grants, 1 org). Then `kubectl delete cluster restore-test` (CNPG removes
+its PVC). The masterkey wasn't re-tested by starting a second Zitadel
+(the VM's memory is ~75% used): the sops copy is hash-identical to the key
+the live Zitadel runs with on this same data.
+
 
 - **Plain**: k8up backs up the PVC's files as they are. Fine for config
   files that are rarely written.
