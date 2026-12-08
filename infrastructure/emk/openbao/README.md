@@ -109,6 +109,16 @@ bao operator generate-root -decode=<encoded token> -otp=<otp>
 
 Revoke it again afterwards (`bao token revoke -self`).
 
+## Mounts
+
+- `secret/` (KV v2): everything the cluster uses, path
+  `secret/<namespace>/<secret-name>`. ESO's `eso-read` policy can read all
+  of it.
+- `personal/` (KV v2, since 2026-12-08): credentials that are **not** for
+  the cluster, e.g. `personal/claude-bot/gitea` (claude-bot's Gitea token,
+  used from the Mac). Deliberately outside ESO's policy, so no
+  `ExternalSecret` can pull it into a namespace.
+
 ## Adding a secret
 
 ```sh
