@@ -1,0 +1,102 @@
+# k8up (backups)
+
+[k8up](https://k8up.io) runs restic backups from per-namespace `Schedule`
+resources. This folder only installs the operator (`release.yaml`, chart
+4.10.x, namespace `k8up-system`); each app owns its own `Schedule`, next to
+its manifests. Everything with state is covered since 2026-12-08.
+
+## Where everything goes
+
+One S3 bucket, `k8up`, on Cyso Cloud/Fuga fra (`https://fra.fuga.cloud:8080`),
+with one prefix (= one restic repository) per app.
+
+- `k8up-s3-credentials`: the bucket's access key, stored once in OpenBao at
+  `secret/shared/k8up-s3-credentials` and synced into every namespace that
+  backs up (keys `access-key-id`, `secret-access-key`).
+- `k8up-repo-password`: each app's own restic password, OpenBao
+  `secret/<namespace>/k8up-repo-password` (key `password`). New app:
+  `openssl rand -base64 32 | tr -d '\n' | bao kv put -mount=secret <ns>/k8up-repo-password password=-`
+  before pushing the ExternalSecret (Flux waits on it).
+
+| App | Prefix | What | Pattern | Details |
+|---|---|---|---|---|
+| OpenBao | `k8up/openbao` | raft snapshot, hourly | backup command | clusters `infrastructure/emk/openbao/README.md` |
+| Gitea | `k8up/gitea`, `k8up/gitea-pg` | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` |
+| Dawarich | `k8up/dawarich`, `k8up/dawarich-pg` | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` |
+| OpenCloud | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
+| Vaultwarden | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
+| media | `k8up/media` | Jellyfin + *arr config | SQLite dump | apps `media/README.md` |
+| Uptime Kuma | `k8up/uptime-kuma` | monitors, history | SQLite dump | apps `uptime-kuma/README.md` |
+| Jellyseerr | `k8up/jellyseerr` | requests, settings | SQLite dump | apps `jellyseerr/README.md` |
+| wg-easy | `k8up/wireguard` | VPN server + client keys | SQLite dump | apps `wireguard/README.md` |
+| freegamesbot | `k8up/freegamesbot` | bot DB, config | SQLite dump | apps `freegamesbot/README.md` |
+| Technitium | `k8up/technitium` | DNS config, stats | plain | apps `technitium/README.md` |
+| Filestash | `k8up/filestash` | config, shares | plain | apps `filestash/README.md` |
+
+No backup on purpose: cividle (saves are in Steam Cloud, the rest is
+re-downloadable Steam/Flatpak), homepage and yopass (stateless), and media's
+downloads, rclone cache and transcodes volumes (disposable).
+
+## Patterns
+
+- **Plain**: k8up backs up the PVC's files as they are. Fine for config
+  files that are rarely written.
+- **SQLite dump**: a copy of a live SQLite file (+ WAL) isn't a safe restore
+  point. A `db-dump` CronJob (03:30 Amsterdam) uses SQLite's online backup
+  API (python's `sqlite3`, `python:3.15.2-alpine`, since the app images have
+  no sqlite3 CLI) to write `db-dumps/` on the same volume, runs
+  `PRAGMA integrity_check` on the copy, and runs as the files' owner so it
+  never leaves root-owned `-wal`/`-shm` files behind. It needs `podAffinity`
+  to the app pod (RWO volume), and an init container that creates
+  `db-dumps/` as root when the volume root is root-owned. k8up runs an hour
+  or more later. Restore from `db-dumps/`, not the live `.db`. Template:
+  `apps/media/backup.yaml`.
+- **Backup command**: a `k8up.io/backupcommand` pod annotation makes k8up
+  exec a command in the running pod and store its stdout as one file
+  (`/<namespace>-<container><file-extension>` in the snapshot). k8up splits
+  the command itself and execs it directly (no shell): wrap in `sh -c` for
+  pipes or variables. Used by OpenBao.
+- **Postgres** (Gitea, Dawarich): CNPG's own `barmanObjectStore`, not k8up;
+  a file copy of a live Postgres data dir isn't a valid restore point.
+
+## Gotchas
+
+- **Every PVC in a namespace with a Schedule is backed up unless annotated
+  otherwise**, RWO included (`BACKUP_SKIP_WITHOUT_ANNOTATION=false`; some
+  k8up docs say only RWX). Give every PVC an explicit
+  `k8up.io/backup: "true"`/`"false"` in its git manifest (Flux strips
+  live-only annotations). Found when a test backup swept up Vaultwarden's
+  live SQLite PVC. CNPG's `Cluster` has no field for PVC annotations, so the
+  Postgres PVCs' `"false"` is live-only; reconfirm now and then.
+- **The backup pod runs as k8up's non-root user by default.** Files that are
+  0600/0770 for the app's user fail with "error occurred during backup", and
+  the Backup still reports Succeeded. Set `backup.podSecurityContext.runAsUser`
+  to the app's uid (OpenCloud, Filestash, media use 1000). Check the first
+  run's log for errors.
+- **Expected errors**: `lost+found` (root-only) on every volume; wg-easy's
+  `wg0.conf` (root 0600, rebuilt from its DB on start).
+- RWO volumes: k8up places the backup pod on the node the volume is
+  attached to by itself; only the hand-made CronJobs need `podAffinity`.
+- The "prometheus send failed" error in every backup log is k8up trying to
+  push metrics to a pushgateway that doesn't exist. Harmless.
+
+## Running and restoring
+
+Snapshots: `kubectl -n <ns> get snapshots`. One-off backup: a `Backup`
+resource with `spec.backend` (and `podSecurityContext`) copied from the
+Schedule.
+
+Restore with a k8up `Restore` in the app's namespace:
+`spec.snapshot: <id>`, `restoreMethod.folder.claimName: <pvc>`,
+`podSecurityContext.runAsUser: 0` (fresh volumes are root-owned),
+`backend` copied from the Schedule. Files land at the volume root. For the
+live PVC: suspend the app's Flux Kustomization and scale it to 0 first;
+for SQLite apps, then copy `db-dumps/<db>` over the database and delete its
+`-wal`/`-shm`. Single files: `restic dump latest <path>` with the repo
+`s3:https://fra.fuga.cloud:8080/k8up/<prefix>` and the password from
+OpenBao.
+
+Restore tests passed: OpenBao (raft snapshot into a throwaway namespace) and
+Uptime Kuma (2026-12-08, SQLite-dump pattern end to end: apps
+`uptime-kuma/README.md`, "Restore test"). Worth repeating for another app
+now and then.
