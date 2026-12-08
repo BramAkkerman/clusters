@@ -80,6 +80,13 @@ downloads, rclone cache and transcodes volumes (disposable).
 - The "prometheus send failed" error in every backup log is k8up trying to
   push metrics to a pushgateway that doesn't exist. Harmless.
 
+## Alerting
+
+`../backup-check/` checks every backup hourly (snapshot age, failed
+Backups, unreadable files, CNPG, dump CronJobs) and reports to Uptime
+Kuma's "Backups" push monitor. A new dump CronJob must be added to its
+`DUMP_CRONJOBS` list; new Schedules are picked up automatically.
+
 ## Running and restoring
 
 Snapshots: `kubectl -n <ns> get snapshots`. One-off backup: a `Backup`

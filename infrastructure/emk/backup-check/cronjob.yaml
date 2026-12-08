@@ -1,0 +1,199 @@
+# Hourly check of every backup, reported to Uptime Kuma's "Backups" push
+# monitor: status=up when all is well, status=down with the reasons when
+# not. If this job stops running, Kuma gets no push and alerts on that too.
+# See README.md for what is checked.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backup-check-script
+  namespace: backup-check
+data:
+  check.py: |
+    import json, os, re, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+    from datetime import datetime, timedelta, timezone
+
+    API = os.environ.get("API", "https://kubernetes.default.svc")
+    SA = "/var/run/secrets/kubernetes.io/serviceaccount"
+    NOW = datetime.now(timezone.utc)
+    DAY = timedelta(hours=26)        # daily jobs: a day plus slack
+    HOUR = timedelta(hours=2)        # hourly jobs (OpenBao)
+    NEW = timedelta(hours=26)        # skip things created less than this ago
+    # restic errors that are expected and harmless, see k8up/README.md
+    EXPECTED = re.compile(r"/lost\+found$|/wg-easy-data/wg0\.conf$")
+    DUMP_CRONJOBS = os.environ.get("DUMP_CRONJOBS", "").split()
+
+    ctx, hdr = None, {}
+    if API.startswith("https"):
+        ctx = ssl.create_default_context(cafile=f"{SA}/ca.crt")
+        hdr = {"Authorization": "Bearer " + open(f"{SA}/token").read().strip()}
+
+    def get(path, raw=False):
+        for attempt in range(5):
+            req = urllib.request.Request(API + path, headers=hdr)
+            try:
+                with urllib.request.urlopen(req, context=ctx, timeout=30) as r:
+                    body = r.read().decode()
+                return body if raw else json.loads(body)
+            except urllib.error.HTTPError as e:
+                if e.code != 429 or attempt == 4:
+                    raise
+                time.sleep(int(e.headers.get("Retry-After") or 1) * (attempt + 1))
+
+    def ts(s):
+        return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+
+    def age(t):
+        h = (NOW - t).total_seconds() / 3600
+        return f"{h:.0f}h" if h >= 2 else f"{h * 60:.0f}m"
+
+    def cond(obj, typ):
+        for c in obj.get("status", {}).get("conditions", []) or []:
+            if c["type"] == typ:
+                return c
+        return None
+
+    problems, ok = [], []
+
+    # 1. k8up: every Schedule has a recent snapshot, and its latest finished
+    #    Backup succeeded without unexpected file errors.
+    snaps = {}
+    for s in get("/apis/k8up.io/v1/snapshots")["items"]:
+        ns, d = s["metadata"]["namespace"], ts(s["spec"].get("date"))
+        if d and (ns not in snaps or d > snaps[ns]):
+            snaps[ns] = d
+    backups = get("/apis/k8up.io/v1/backups")["items"]
+    for sch in get("/apis/k8up.io/v1/schedules")["items"]:
+        ns, name = sch["metadata"]["namespace"], sch["metadata"]["name"]
+        hourly = sch["spec"]["backup"]["schedule"].split()[1] == "*"
+        limit = HOUR if hourly else DAY
+        last = snaps.get(ns)
+        if not last:
+            if NOW - ts(sch["metadata"]["creationTimestamp"]) > NEW:
+                problems.append(f"{ns}: no k8up snapshot at all")
+        elif NOW - last > limit:
+            problems.append(f"{ns}: last k8up snapshot {age(last)} ago")
+        done = [b for b in backups
+                if b["metadata"]["namespace"] == ns
+                and b["metadata"].get("labels", {}).get("k8up.io/schedule-name") == name
+                and cond(b, "Completed")]
+        if not done:
+            continue
+        b = max(done, key=lambda b: b["metadata"]["creationTimestamp"])
+        c = cond(b, "Completed")
+        if c["reason"] != "Succeeded":
+            problems.append(f"{ns}: last k8up backup {c['reason']}")
+            continue
+        job = urllib.parse.quote(f"job-name=backup-{b['metadata']['name']}-0")
+        pods = get(f"/api/v1/namespaces/{ns}/pods?labelSelector={job}")["items"]
+        bad = set()
+        for p in pods:
+            try:
+                log = get(f"/api/v1/namespaces/{ns}/pods/{p['metadata']['name']}/log", raw=True)
+            except Exception:
+                continue
+            for line in log.splitlines():
+                m = re.search(r"\t(/\S+) during (?:archival|scan)", line)
+                if m and not EXPECTED.search(m.group(1)):
+                    bad.add(m.group(1))
+        if bad:
+            problems.append(f"{ns}: {len(bad)} unreadable file(s) in last backup, e.g. {sorted(bad)[0]}")
+        else:
+            ok.append(f"{ns} k8up {age(last)}")
+
+    # 2. CNPG Postgres: WAL archiving works and the nightly base backup is recent.
+    cnpg_backups = get("/apis/postgresql.cnpg.io/v1/backups")["items"]
+    for cl in get("/apis/postgresql.cnpg.io/v1/clusters")["items"]:
+        ns = cl["metadata"]["namespace"]
+        c = cond(cl, "ContinuousArchiving")
+        if not c or c["status"] != "True":
+            problems.append(f"{ns}: Postgres WAL archiving {c['reason'] if c else 'unknown'}")
+        done = [ts(b["status"].get("stoppedAt")) for b in cnpg_backups
+                if b["metadata"]["namespace"] == ns and b.get("status", {}).get("phase") == "completed"]
+        done = [d for d in done if d]
+        if not done or NOW - max(done) > DAY:
+            problems.append(f"{ns}: last Postgres base backup {age(max(done)) + ' ago' if done else 'missing'}")
+        else:
+            ok.append(f"{ns} pg {age(max(done))}")
+
+    # 3. SQLite dump CronJobs: the last scheduled run succeeded, recently.
+    for ref in DUMP_CRONJOBS:
+        ns, name = ref.split("/")
+        try:
+            cj = get(f"/apis/batch/v1/namespaces/{ns}/cronjobs/{name}")
+        except Exception as e:
+            problems.append(f"{ref}: {e}")
+            continue
+        st = cj.get("status", {})
+        good, sched = ts(st.get("lastSuccessfulTime")), ts(st.get("lastScheduleTime"))
+        if not good:
+            if NOW - ts(cj["metadata"]["creationTimestamp"]) > NEW:
+                problems.append(f"{ref}: never succeeded")
+            continue
+        if NOW - good > DAY:
+            problems.append(f"{ref}: last success {age(good)} ago")
+        elif sched and sched - good > timedelta(hours=1) and NOW - sched > timedelta(hours=1):
+            problems.append(f"{ref}: last run failed")
+        else:
+            ok.append(f"{ref} {age(good)}")
+
+    report = ("DOWN: " + "; ".join(problems)) if problems else f"OK: {len(ok)} checks"
+    print(report)
+    for line in ok:
+        print("  ok", line)
+
+    push = os.environ.get("PUSH_URL")
+    if push:
+        q = urllib.parse.urlencode({"status": "down" if problems else "up", "msg": report[:250]})
+        urllib.request.urlopen(f"{push}?{q}", timeout=30).read()
+        print("pushed")
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup-check
+  namespace: backup-check
+spec:
+  schedule: "50 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          serviceAccountName: backup-check
+          restartPolicy: Never
+          securityContext:
+            runAsUser: 65534
+            runAsNonRoot: true
+          containers:
+            - name: check
+              image: python:3.15.2-alpine
+              command: ["python3", "-I", "/scripts/check.py"]
+              env:
+                # SQLite dump CronJobs to check (namespace/name)
+                - name: DUMP_CRONJOBS
+                  value: >-
+                    media/media-config-db-dump media/jellyfin-db-dump
+                    uptime-kuma/db-dump jellyseerr/db-dump wireguard/db-dump
+                    freegamesbot/db-dump vaultwarden/vaultwarden-backup
+                - name: PUSH_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: uptime-kuma-push   # from OpenBao, see external-secret.yaml
+                      key: push-url
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+          volumes:
+            - name: script
+              configMap:
+                name: backup-check-script

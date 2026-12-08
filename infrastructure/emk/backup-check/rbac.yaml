@@ -1,0 +1,38 @@
+# Read-only view of backup state across the cluster. pods/log is needed to
+# spot files restic couldn't read (the Backup object still says Succeeded).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backup-check
+  namespace: backup-check
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: backup-check
+rules:
+  - apiGroups: ["k8up.io"]
+    resources: ["schedules", "snapshots", "backups"]
+    verbs: ["get", "list"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters", "backups"]
+    verbs: ["get", "list"]
+  - apiGroups: ["batch"]
+    resources: ["cronjobs"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: backup-check
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: backup-check
+subjects:
+  - kind: ServiceAccount
+    name: backup-check
+    namespace: backup-check
