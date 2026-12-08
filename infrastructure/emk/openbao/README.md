@@ -63,6 +63,38 @@ bao write auth/kubernetes/role/k8up-snapshot bound_service_account_names=openbao
   bound_service_account_namespaces=openbao policies=k8up-snapshot ttl=5m
 ```
 
+## Logging in (Zitadel)
+
+OIDC auth method `oidc/`, role `admin` (policy `admin`: everything), set up
+2026-12-08. Zitadel app "OpenBao" in the **Infrastructure** project: Web
+app, auth method **Code** (confidential client with a secret - OpenBao
+exchanges the code server-side, so not PKCE), Development Mode on for the
+two `http://localhost` redirect URIs below. Project role `openbao-admin`
+is granted to Bram.
+
+Who can log in is enforced by OpenBao, not just Zitadel: the role has
+`bound_claims` on `sub` = `384926891728961632` (Bram's Zitadel user ID,
+the same one RBAC binds as `oidc:384926891728961632`). Zitadel puts project
+roles in a nested map claim (`urn:zitadel:iam:org:project:roles`), which
+OpenBao's `bound_claims` can't match, so the `openbao-admin` role isn't
+what's checked. To add someone, add their `sub` to the role's
+`bound_claims` list.
+
+No public ingress: reach it with a port-forward (or over the VPN).
+
+```sh
+kubectl --context ak-oidc -n openbao port-forward svc/openbao 8200:8200
+# UI: http://localhost:8200/ui -> method OIDC, role "admin"
+# CLI (brew install openbao):
+export BAO_ADDR=http://localhost:8200
+bao login -method=oidc role=admin   # opens a browser, callback on :8250
+```
+
+The client secret lives only in OpenBao's own config
+(`auth/oidc/config`). If it's rotated in Zitadel:
+`bao write auth/oidc/config oidc_client_secret=...` (the other fields
+stay).
+
 ## Adding a secret
 
 ```sh
