@@ -58,8 +58,8 @@ cluster without printing it:
 backup and WAL file). Restore = a new CNPG `Cluster` with
 `bootstrap.recovery` from that object store (optionally a
 `recoveryTarget` time), plus the masterkey from sops
-(`secrets/zitadel.yaml` in the personal repo): without the masterkey the
-database's encrypted secrets are unreadable.
+(`secrets/zitadel.yaml`, in this repo and in the personal repo): without
+the masterkey the database's encrypted secrets are unreadable.
 
 
 - **Plain**: k8up backs up the PVC's files as they are. Fine for config
