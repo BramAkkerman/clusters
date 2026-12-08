@@ -14,7 +14,7 @@ Chart `openbao` 0.30.x (OpenBao v2.7.3). Set up 2026-12.
 |---|---|---|
 | Static seal key (32 bytes) | Secret `openbao/openbao-unseal-key` (created by hand) | Vaultwarden, `secrets/openbao.yaml` (sops) |
 | Recovery keys (5 shares, 3 needed) | - | Vaultwarden, `secrets/openbao.yaml` |
-| Root token | - | Vaultwarden, `secrets/openbao.yaml` |
+| Root token | revoked 2026-12-08 (log in via Zitadel, see below) | - |
 
 `secrets/openbao.yaml` is encrypted with the same age key as
 `personal/secrets/` (`.sops.yaml` at this repo's root). It's outside
@@ -94,6 +94,20 @@ The client secret lives only in OpenBao's own config
 (`auth/oidc/config`). If it's rotated in Zitadel:
 `bao write auth/oidc/config oidc_client_secret=...` (the other fields
 stay).
+
+### Root token
+
+Revoked 2026-12-08, once Zitadel login worked. When a root token is
+really needed (OIDC broken, policy lockout), generate a temporary one
+with 3 of the 5 recovery keys:
+
+```sh
+bao operator generate-root -init          # prints a nonce + OTP
+bao operator generate-root -nonce=<nonce> # once per recovery key, 3x
+bao operator generate-root -decode=<encoded token> -otp=<otp>
+```
+
+Revoke it again afterwards (`bao token revoke -self`).
 
 ## Adding a secret
 
