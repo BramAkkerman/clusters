@@ -17,13 +17,13 @@ metadata:
 spec:
   backend:
     repoPasswordSecretRef:
-      name: k8up-repo-password   # created manually
+      name: k8up-repo-password   # from OpenBao, see external-secrets.yaml
       key: password
     s3:
       endpoint: https://fra.fuga.cloud:8080
       bucket: k8up/gitea   # shared "k8up" bucket, own prefix per app
       accessKeyIDSecretRef:
-        name: k8up-s3-credentials   # created manually
+        name: k8up-s3-credentials   # from OpenBao, see external-secrets.yaml
         key: access-key-id
       secretAccessKeySecretRef:
         name: k8up-s3-credentials

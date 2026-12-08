@@ -9,6 +9,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
     - name: cnpg-operator
   sourceRef:
     kind: GitRepository
@@ -27,6 +28,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
     - name: cnpg-operator
   sourceRef:
     kind: GitRepository
@@ -46,6 +48,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -64,6 +67,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -80,6 +84,8 @@ spec:
   interval: 10m0s
   path: ./freegamesbot
   prune: true
+  dependsOn:
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -98,6 +104,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -116,6 +123,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -134,6 +142,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -152,6 +161,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -170,6 +180,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -188,6 +199,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -206,6 +218,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -224,6 +237,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -242,6 +256,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps
@@ -260,6 +275,7 @@ spec:
   prune: true
   dependsOn:
     - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
   sourceRef:
     kind: GitRepository
     name: gitea-apps

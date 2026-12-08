@@ -37,7 +37,7 @@ spec:
       size: 10Gi
     gitea:
       admin:
-        existingSecret: gitea-admin   # created manually, see below
+        existingSecret: gitea-admin   # from OpenBao, see external-secrets.yaml
       config:
         database:
           DB_TYPE: postgres
