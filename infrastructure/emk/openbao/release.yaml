@@ -1,0 +1,95 @@
+# OpenBao: the secret store behind External Secrets Operator. See README.md
+# in this folder for the one-time init/config steps, unsealing, backups and
+# restore.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openbao
+  namespace: flux-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: openbao
+      version: "0.30.x"   # 0.30.8 = OpenBao v2.7.3
+      sourceRef:
+        kind: HelmRepository
+        name: openbao
+        namespace: flux-system
+  targetNamespace: openbao
+  releaseName: openbao   # services become openbao / openbao-active, SA openbao (referenced in README.md's auth config)
+  install:
+    createNamespace: true
+    # The pod only turns Ready after the one-time init (README.md); waiting
+    # for it would fail the first install.
+    disableWait: true
+  values:
+    injector:
+      enabled: false   # apps get Secrets via ESO, not sidecars
+    ui:
+      enabled: true    # ClusterIP only for now (kubectl port-forward); an ingress comes with Zitadel OIDC login
+    server:
+      resources:
+        requests: {cpu: 50m, memory: 128Mi}
+        limits: {memory: 512Mi}
+      # Raft, single node - not the chart's "standalone" mode: since chart
+      # 0.30 standalone uses PebbleDB, which has no `operator raft snapshot`,
+      # and snapshots are how this gets backed up (see backup-schedule.yaml).
+      ha:
+        enabled: true
+        replicas: 1
+        disruptionBudget:
+          enabled: false   # with 1 replica the PDB would block every node drain (Gardener rolling updates)
+        raft:
+          enabled: true
+          setNodeId: true
+          config: |
+            ui = true
+
+            listener "tcp" {
+              tls_disable = 1   # in-cluster only, no ingress
+              address = "[::]:8200"
+              cluster_address = "[::]:8201"
+            }
+
+            storage "raft" {
+              path = "/openbao/data"
+            }
+
+            # Auto-unseal from a 32-byte key in the openbao-unseal-key
+            # Secret (created by hand, see README.md). Same trust level as
+            # every other Kubernetes Secret here; it means a restart or node
+            # replacement needs nothing from a human, and a stolen
+            # volume/snapshot is useless without the key. Copies of the key:
+            # Vaultwarden + secrets/openbao.yaml (sops) in this repo.
+            seal "static" {
+              current_key_id = "2026-12-08-1"
+              current_key    = "file:///openbao/unseal/key"
+            }
+
+            service_registration "kubernetes" {}
+      volumes:
+        - name: unseal-key
+          secret:
+            secretName: openbao-unseal-key
+            defaultMode: 0400
+      volumeMounts:
+        - name: unseal-key
+          mountPath: /openbao/unseal
+          readOnly: true
+      dataStorage:
+        size: 1Gi
+        annotations:
+          k8up.io/backup: "false"   # live raft files aren't a consistent backup - the snapshot below is
+      # k8up runs this inside the pod during each backup and stores its
+      # stdout. Logs in as the pod's own service account (Kubernetes auth,
+      # role "k8up-snapshot", may only read sys/storage/raft/snapshot), so
+      # no token is stored anywhere. Restoring needs the static seal key.
+      annotations:
+        k8up.io/backupcommand: >-
+          sh -c 'export BAO_ADDR=http://127.0.0.1:8200;
+          BAO_TOKEN=$(bao write -field=token auth/kubernetes/login role=k8up-snapshot jwt=@/var/run/secrets/kubernetes.io/serviceaccount/token) &&
+          export BAO_TOKEN &&
+          bao operator raft snapshot save /tmp/openbao.snap >&2 &&
+          cat /tmp/openbao.snap; rc=$?; rm -f /tmp/openbao.snap; exit $rc'
+        k8up.io/file-extension: .snap

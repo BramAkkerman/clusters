@@ -1,0 +1,103 @@
+# OpenBao
+
+Secret store behind External Secrets Operator (`../external-secrets`,
+`../external-secrets-config`). Apps keep using ordinary Kubernetes Secrets;
+ESO creates them from `ExternalSecret` objects that name an OpenBao path
+(`secret/<app>/<name>`), never a value.
+
+Single node, Raft storage, static-key auto-unseal, k8up snapshot backups.
+Chart `openbao` 0.30.x (OpenBao v2.7.3). Set up 2026-12.
+
+## Keys - where they live
+
+| What | In the cluster | Copies outside |
+|---|---|---|
+| Static seal key (32 bytes) | Secret `openbao/openbao-unseal-key` (created by hand) | Vaultwarden, `secrets/openbao.yaml` (sops) |
+| Recovery keys (5 shares, 3 needed) | - | Vaultwarden, `secrets/openbao.yaml` |
+| Root token | - | Vaultwarden, `secrets/openbao.yaml` |
+
+`secrets/openbao.yaml` is encrypted with the same age key as
+`personal/secrets/` (`.sops.yaml` at this repo's root). It's outside
+`clusters/emk`, so Flux never applies it. Read it with
+`sops -d secrets/openbao.yaml`. **Not in Vaultwarden alone**: Vaultwarden
+runs in this cluster, so after losing the cluster only a logged-in,
+recently-synced device would still have it. The GitHub copy only needs
+the age key.
+
+Why a static seal: OpenBao has no OpenStack Barbican seal, and the cloud
+KMS seals are plugins since 2.7.0. Shamir means a manual unseal after every
+pod restart/node replacement. A static key is as safe as the Kubernetes
+Secrets everything else already uses, and makes a stolen volume or
+snapshot useless on its own.
+
+With an auto-unseal seal, `operator init` gives **recovery keys**, not
+unseal keys: they can't unseal anything. They authorize root-token
+generation and seal changes.
+
+## One-time setup (after the first deploy)
+
+Before the first deploy, these Secrets must exist in `openbao` (all by hand):
+- `openbao-unseal-key` (key `key`, the raw 32 bytes)
+- `k8up-repo-password`, `k8up-s3-credentials` (copied from `gitea`)
+
+Then, with the pod running but not Ready (uninitialized):
+
+```sh
+k() { kubectl --context ak-oidc -n openbao "$@"; }
+# init - output goes straight into secrets/openbao.yaml, never the terminal
+k exec openbao-0 -- bao operator init -format=json > init.json   # then sops it, delete init.json
+export BAO_TOKEN=<root token>   # inside the pod: k exec -it openbao-0 -- sh
+bao secrets enable -path=secret -version=2 kv
+bao auth enable kubernetes
+bao write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc
+bao policy write eso-read - <<'P'
+path "secret/data/*"     { capabilities = ["read"] }
+path "secret/metadata/*" { capabilities = ["read", "list"] }
+P
+bao write auth/kubernetes/role/eso bound_service_account_names=external-secrets \
+  bound_service_account_namespaces=external-secrets policies=eso-read ttl=1h
+bao policy write k8up-snapshot - <<'P'
+path "sys/storage/raft/snapshot" { capabilities = ["read"] }
+P
+bao write auth/kubernetes/role/k8up-snapshot bound_service_account_names=openbao \
+  bound_service_account_namespaces=openbao policies=k8up-snapshot ttl=5m
+```
+
+## Adding a secret
+
+```sh
+bao kv put secret/media/rclone rclone.conf=@rclone.conf
+```
+
+then an `ExternalSecret` next to the app (see
+`../external-secrets-config/cluster-secret-store.yaml`).
+
+## Backups
+
+`backup-schedule.yaml`: hourly k8up backup to `k8up/openbao` in the shared
+fra bucket. k8up runs the `k8up.io/backupcommand` annotation (in
+`release.yaml`) inside the pod. It logs in with the pod's own service
+account (role `k8up-snapshot`), runs `bao operator raft snapshot save` and
+stores the snapshot. The data PVC itself is excluded
+(`k8up.io/backup: "false"`): live Raft files aren't a consistent copy.
+
+Check: `kubectl -n openbao get snapshots.k8up.io`.
+
+## Restore
+
+A snapshot is encrypted with the seal: **restoring needs the same static
+key**. On a fresh install:
+1. Create `openbao-unseal-key` from `secrets/openbao.yaml` (same key and
+   `current_key_id`), deploy, `bao operator init` the empty node (throwaway
+   root token).
+2. Get the snapshot: `restic -r s3:https://fra.fuga.cloud:8080/k8up/openbao dump latest /openbao-openbao-0-openbao.snap > openbao.snap`
+   (run `restic snapshots` first for the exact file name).
+3. `kubectl cp` it into the pod and run
+   `bao operator raft snapshot restore -force /tmp/openbao.snap` with the
+   throwaway root token. Afterwards the old root token and recovery keys
+   from `secrets/openbao.yaml` apply again.
+
+## Updates
+
+The chart's StatefulSet uses `updateStrategyType: OnDelete`: after a chart
+or config change, delete `openbao-0` to pick it up (it auto-unseals).

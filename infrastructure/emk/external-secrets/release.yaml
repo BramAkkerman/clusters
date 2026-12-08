@@ -1,0 +1,35 @@
+# External Secrets Operator: turns ExternalSecret objects (in git, names
+# only) into ordinary Kubernetes Secrets, with the values read from OpenBao
+# (see ../openbao and ../external-secrets-config for the ClusterSecretStore).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-secrets
+  namespace: flux-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: external-secrets
+      version: "2.15.x"
+      sourceRef:
+        kind: HelmRepository
+        name: external-secrets
+        namespace: flux-system
+  targetNamespace: external-secrets
+  releaseName: external-secrets   # without this Flux names it "<ns>-<name>" and every object (incl. the service account the ClusterSecretStore references) gets a doubled name
+  install:
+    createNamespace: true
+  values:
+    installCRDs: true
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 256Mi}
+    webhook:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
+    certController:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
