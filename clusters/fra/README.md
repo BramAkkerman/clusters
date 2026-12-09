@@ -26,6 +26,28 @@ operator, k8up, External Secrets operator, from `infrastructure/fra/`
 `81.24.13.30` with PROXY protocol on, UDP/WireGuard `81.24.14.127`), see
 the comments in `infrastructure/fra/traefik/release.yaml`.
 
-Not yet (step 5): OpenBao (restore from ams's snapshot first, and keep its
-backup out of the `k8up/openbao` restic repo while ams's still writes
-there), `external-secrets-config`, `backup-check`, apps.
+## OpenBao (step 5)
+
+`infrastructure/fra/openbao` (copy of emk's, backup to its **own** restic
+repo `k8up/openbao-fra`) and `infrastructure/fra/external-secrets-config`.
+Prerequisite Secrets in `openbao`, copied from ams by pipe (identical by
+hash; the seal key also matches `secrets/openbao.yaml`):
+`openbao-unseal-key`, `k8up-repo-password`, `k8up-s3-credentials`.
+
+Restore from ams (pod running, uninitialized):
+
+1. Init with a throwaway recovery config and keep the root token inside
+   the pod (nothing printed).
+2. Stream the latest ams snapshot (`k8up/openbao`, `/openbao-openbao.snap`)
+   with a temporary restic pod in `openbao` (uses the copied secrets)
+   straight into `openbao-0:/tmp/openbao.snap`.
+3. `bao operator raft snapshot restore -force` with the throwaway token.
+   Afterwards the real recovery keys (`secrets/openbao.yaml`, rotated
+   2026-12-09) and Zitadel OIDC login apply.
+4. Check: unsealed, same KV paths as ams, ESO's ClusterSecretStore Ready.
+
+Until the apps have moved, **ams's OpenBao stays the original**: add or
+change secrets there, and re-run the restore here before migrating apps
+that need them.
+
+Not yet: `backup-check` (would report every not-yet-migrated app), apps.

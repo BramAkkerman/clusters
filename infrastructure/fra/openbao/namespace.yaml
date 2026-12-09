@@ -1,0 +1,7 @@
+# The Secrets below have to exist before OpenBao starts (created by hand,
+# see clusters/fra/README.md), so the namespace can't wait for the
+# HelmRelease's createNamespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openbao

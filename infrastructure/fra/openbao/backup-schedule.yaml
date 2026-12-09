@@ -1,0 +1,43 @@
+# fra copy of infrastructure/emk/openbao/backup-schedule.yaml. Writes to its
+# OWN restic repo, k8up/openbao-fra, not k8up/openbao: while ams's OpenBao
+# still backs up hourly to k8up/openbao, a shared repo would interleave two
+# diverging stores and `dump latest` could restore the wrong one. Same
+# restic password. Switch back to k8up/openbao (or keep this) once ams is gone.
+#
+# k8up backup of OpenBao via the backupcommand annotation on its pod (see
+# release.yaml) - a raft snapshot, not the PVC (which is excluded with
+# k8up.io/backup: "false"). Same bucket/credentials as the other apps'
+# Schedules (apps/gitea/backup-schedule.yaml); hourly, since this is where
+# every other app's secrets live and snapshots are tiny.
+apiVersion: k8up.io/v1
+kind: Schedule
+metadata:
+  name: openbao-backup
+  namespace: openbao
+spec:
+  backend:
+    repoPasswordSecretRef:
+      name: k8up-repo-password   # created manually (copied from the gitea namespace)
+      key: password
+    s3:
+      endpoint: https://fra.fuga.cloud:8080
+      bucket: k8up/openbao-fra
+      accessKeyIDSecretRef:
+        name: k8up-s3-credentials   # created manually (copied from the gitea namespace)
+        key: access-key-id
+      secretAccessKeySecretRef:
+        name: k8up-s3-credentials
+        key: secret-access-key
+  backup:
+    schedule: "17 * * * *"
+    failedJobsHistoryLimit: 3
+    successfulJobsHistoryLimit: 3
+  check:
+    schedule: "0 3 * * 0"
+  prune:
+    schedule: "30 4 * * 0"
+    retention:
+      keepHourly: 24
+      keepDaily: 14
+      keepWeekly: 8
+      keepMonthly: 6
