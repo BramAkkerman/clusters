@@ -1,0 +1,8 @@
+# Needed because dashboard-service.yaml lives in this namespace and Flux
+# applies the whole Kustomization before the HelmRelease (which would
+# create it via install.createNamespace) ever runs. On ams the namespace
+# already existed when that Service was added, so it never showed there.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: traefik
