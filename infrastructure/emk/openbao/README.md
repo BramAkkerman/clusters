@@ -97,6 +97,9 @@ export BAO_ADDR=http://localhost:8200
 bao login -method=oidc role=admin   # opens a browser, callback on :8250
 ```
 
+On Bram's Mac these are shortcuts: `bao-pf` (the port-forward), `bao-login`
+(the login), and `BAO_ADDR` is exported in `~/.zshrc`.
+
 The client secret lives only in OpenBao's own config
 (`auth/oidc/config`). If it's rotated in Zitadel:
 `bao write auth/oidc/config oidc_client_secret=...` (the other fields
@@ -125,12 +128,25 @@ Revoke it again afterwards (`bao token revoke -self`).
   the cluster, e.g. `personal/claude-bot/gitea` (claude-bot's Gitea token,
   used from the Mac). Deliberately outside ESO's policy, so no
   `ExternalSecret` can pull it into a namespace.
+- `secret/zitadel-vm/` (since 2026-12-09): originals of the hand-made
+  Secrets on the Zitadel VM, which has no ESO. See `clusters/zitadel/README.md`.
 
 ## Adding a secret
 
 ```sh
 bao kv put secret/media/rclone rclone.conf=@rclone.conf
 ```
+
+For a value you have on the clipboard (a token), read it from stdin so it
+lands neither on screen nor in the shell history:
+
+```sh
+pbpaste | bao kv put secret/<path> <key>=-
+pbcopy < /dev/null
+bao kv metadata get secret/<path>   # check: a new version, no value shown
+```
+
+Running `kv put` twice just makes a second version; harmless.
 
 then an `ExternalSecret` next to the app (see
 `../external-secrets-config/cluster-secret-store.yaml`).
