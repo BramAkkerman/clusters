@@ -75,6 +75,19 @@ its PVC). The masterkey wasn't re-tested by starting a second Zitadel
 (the VM's memory is ~75% used): the sops copy is hash-identical to the key
 the live Zitadel runs with on this same data.
 
+**Database size (2026-12-09).** 99% of the 3 GB was `auth.auth_requests`:
+1.47M login requests that never completed, created by Uptime Kuma
+monitors following oauth2-proxy's redirect into Zitadel every 60 s
+(Zitadel v2.67 never deletes them). The monitors now use ungated health
+paths or internal URLs (apps `uptime-kuma/README.md`), and the rows were
+removed with
+`DELETE FROM auth.auth_requests WHERE coalesce(request->>'UserID','') = '' AND creation_date < now() - interval '1 hour'`
+plus `VACUUM FULL auth.auth_requests` (100 s table lock: it reads the
+whole old table). Database 2985 MB -> 18 MB; the 97 completed logins were
+kept. Followed by a manual base backup so a restore doesn't replay the
+3 GB WAL burst. If the table grows again, look for a new monitor going
+through a gate before anything else.
+
 
 - **Plain**: k8up backs up the PVC's files as they are. Fine for config
   files that are rarely written.
