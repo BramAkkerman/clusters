@@ -274,9 +274,10 @@ spec:
                 # CNPG clusters outside this cluster, checked in S3 (barman layout)
                 - name: S3_PG
                   # Postgres archives outside this cluster, checked in S3
-                  # directly: Zitadel (VM) and, since 2026-12-11, Gitea in fra
-                  # (its own archive path; fra has no backup-check yet).
-                  value: zitadel-pg/postgresql gitea-pg-fra/postgresql
+                  # directly: Zitadel (VM) and, since 2026-12-11, Gitea and
+                  # Dawarich in fra (own archive paths; fra has no
+                  # backup-check yet).
+                  value: zitadel-pg/postgresql gitea-pg-fra/postgresql dawarich-pg-fra/postgresql
                 - name: S3_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:

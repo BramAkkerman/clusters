@@ -103,3 +103,41 @@ running apps are unaffected):
 9. Keep ams's hibernated Gitea ~1 week as fallback (rollback = un-hibernate,
    scale up, DNS back). backup-check on ams reports Gitea as down from
    step 2 on: adjust it to the migration state.
+
+## Apps from `Ak/apps` (`apps.yaml`)
+
+fra pulls `Ak/apps` with its **own** read-only deploy key ("flux fra
+ak-cluster"; Secret `flux-system/gitea-apps-auth`, made by hand with
+`flux create secret git`), source in `gitea-apps-source.yaml`.
+
+Moved 2026-12-11: **yopass** (stateless), **cividle**, **opencloud**,
+**dawarich**. DNS: these have no own A record any more, the wildcard
+`*.meneerak.nl` points at fra (`81.24.13.30`).
+
+Procedure per stateful app (what worked):
+1. ams: `flux suspend ks <app>`, scale Deployments to 0. CNPG: `select
+   pg_switch_wal()`, wait until `pg_stat_archiver.last_archived_wal` has
+   it, then annotate the Cluster `cnpg.io/hibernation=on`.
+2. ams: one-off k8up `Backup` (same backend as the app's Schedule) per
+   namespace, then delete its Schedule/ScheduledBackup on ams.
+3. fra: namespace, TLS Secret (piped, with cert-manager annotations),
+   PVCs with ams's spec/labels/annotations (Helm ones too, so the chart
+   adopts them), a short busybox pod to bind them, then a k8up `Restore`
+   per PVC (`runAsUser: 0` keeps ownership) with temporary copies of
+   the repo password + S3 keys. Check size/file count/owners.
+4. Add the Kustomization here; CNPG apps get the recovery patch (see
+   dawarich: `bootstrap.recovery` from the ams archive, back up to
+   `<app>-pg-fra`). Compare row counts with ams afterwards.
+5. **Gotcha:** PVCs pre-created with `kubectl apply` make Flux fail with
+   `spec is immutable` (field manager conflict). Fix: `kubectl patch pvc
+   X --type=json -p '[{"op":"replace","path":"/metadata/managedFields","value":[{}]}]'`
+   and reconcile (Flux then owns the fields). Do this right after creating
+   the PVCs for the next apps.
+6. Remove the temporary restore Secrets/Restores on fra and ams.
+
+ams leftovers (suspended Kustomizations `apps`, `yopass`, `cividle`,
+`opencloud`, `dawarich`, their scaled-down Deployments, hibernated DBs
+and volumes) stay as fallback until ~2026-12-18; then remove them from
+`clusters/emk/apps.yaml` / `gitea.yaml` (prune deletes them) and delete
+the one-off `k8up/cividle` repo. fra's k8up volume backups (gitea,
+opencloud, dawarich) aren't monitored yet: backup-check only runs on ams.

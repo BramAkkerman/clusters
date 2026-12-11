@@ -22,8 +22,8 @@ with one prefix (= one restic repository) per app.
 |---|---|---|---|---|
 | OpenBao | `k8up/openbao` | raft snapshot, hourly | backup command | clusters `infrastructure/emk/openbao/README.md` |
 | Gitea (**fra** since 2026-12-11) | `k8up/gitea`, `k8up/gitea-pg-fra` (ams's `k8up/gitea-pg` kept as fallback archive) | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` + fra patches in `clusters/fra/gitea.yaml` |
-| Dawarich | `k8up/dawarich`, `k8up/dawarich-pg` | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` |
-| OpenCloud | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
+| Dawarich (**fra** since 2026-12-11) | `k8up/dawarich`, `k8up/dawarich-pg-fra` (ams's `k8up/dawarich-pg` kept as fallback archive) | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` + fra patch in `clusters/fra/apps.yaml` |
+| OpenCloud (**fra** since 2026-12-11) | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
 | Vaultwarden | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
 | media | `k8up/media` | Jellyfin + *arr config | SQLite dump | apps `media/README.md` |
 | Uptime Kuma | `k8up/uptime-kuma` | monitors, history | SQLite dump | apps `uptime-kuma/README.md` |
@@ -37,6 +37,10 @@ with one prefix (= one restic repository) per app.
 No backup on purpose: cividle (saves are in Steam Cloud, the rest is
 re-downloadable Steam/Flatpak), homepage and yopass (stateless), and media's
 downloads, rclone cache and transcodes volumes (disposable).
+
+`k8up/cividle` is **not** a backup: a one-off restic repo (~8 GB, Gitea's
+repo password) used only to carry cividle's volume to fra on 2026-12-11.
+Delete that prefix together with the ams leftovers (~2026-12-18).
 
 ## Zitadel (zitadel-vm)
 
