@@ -114,3 +114,40 @@ spec:
         - op: replace
           path: /spec/backup/barmanObjectStore/destinationPath
           value: s3://k8up/dawarich-pg-fra
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: freegamesbot
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./freegamesbot
+  prune: true
+  dependsOn:
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 5m0s
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: filestash
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./filestash
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 10m0s
