@@ -111,7 +111,7 @@ ak-cluster"; Secret `flux-system/gitea-apps-auth`, made by hand with
 `flux create secret git`), source in `gitea-apps-source.yaml`.
 
 Moved 2026-12-11: **yopass** (stateless), **cividle**, **opencloud**,
-**dawarich**, **freegamesbot**, **filestash**. Waiting for media (they
+**dawarich**, **freegamesbot**, **filestash**, **vaultwarden**. Waiting for media (they
 call ams-internal `*.media.svc` addresses): **jellyseerr**, **homepage**. DNS: these have no own A record any more, the wildcard
 `*.meneerak.nl` points at fra (`81.24.13.30`).
 
@@ -138,9 +138,19 @@ Procedure per stateful app (what worked):
 6. Remove the temporary restore Secrets/Restores on fra and ams.
 
 ams leftovers (suspended Kustomizations `apps`, `yopass`, `cividle`,
-`opencloud`, `dawarich`, `freegamesbot`, `filestash`, their scaled-down Deployments, hibernated DBs
+`opencloud`, `dawarich`, `freegamesbot`, `filestash`, `vaultwarden`, their scaled-down Deployments, hibernated DBs
 and volumes) stay as fallback until ~2026-12-18; then remove them from
 `clusters/emk/apps.yaml` / `gitea.yaml` (prune deletes them) and delete
-the one-off `k8up/cividle` repo. fra's k8up volume backups (gitea,
+the one-off `k8up/cividle` and `k8up/vaultwarden-migration` repos.
+
+Vaultwarden specifics: its normal backup is a SQLite dump that needs the
+app running, so for the move the app was stopped and the whole
+`vaultwarden-data` volume backed up (annotation temporarily
+`k8up.io/backup=true` on ams) to `k8up/vaultwarden-migration`. Verified on
+fra before start: `pragma integrity_check` ok, same user/cipher/folder/org
+counts and a matching checksum over all other files (RSA keys, config).
+On a fresh cluster `vaultwarden-backup-staging` stays Pending (first
+consumer is the 03:00 job) and Flux's health check waits on it: run
+`kubectl create job --from=cronjob/vaultwarden-backup ...` once. fra's k8up volume backups (gitea,
 opencloud, dawarich, freegamesbot, filestash) and freegamesbot's dump
 CronJob aren't monitored yet: backup-check only runs on ams.

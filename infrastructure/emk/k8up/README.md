@@ -24,7 +24,7 @@ with one prefix (= one restic repository) per app.
 | Gitea (**fra** since 2026-12-11) | `k8up/gitea`, `k8up/gitea-pg-fra` (ams's `k8up/gitea-pg` kept as fallback archive) | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` + fra patches in `clusters/fra/gitea.yaml` |
 | Dawarich (**fra** since 2026-12-11) | `k8up/dawarich`, `k8up/dawarich-pg-fra` (ams's `k8up/dawarich-pg` kept as fallback archive) | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` + fra patch in `clusters/fra/apps.yaml` |
 | OpenCloud (**fra** since 2026-12-11) | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
-| Vaultwarden | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
+| Vaultwarden (**fra** since 2026-12-11) | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
 | media | `k8up/media` | Jellyfin + *arr config | SQLite dump | apps `media/README.md` |
 | Uptime Kuma | `k8up/uptime-kuma` | monitors, history | SQLite dump | apps `uptime-kuma/README.md` |
 | Jellyseerr | `k8up/jellyseerr` | requests, settings | SQLite dump | apps `jellyseerr/README.md` |
