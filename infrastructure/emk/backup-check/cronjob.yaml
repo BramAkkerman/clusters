@@ -109,6 +109,11 @@ data:
     cnpg_backups = get("/apis/postgresql.cnpg.io/v1/backups")["items"]
     for cl in get("/apis/postgresql.cnpg.io/v1/clusters")["items"]:
         ns = cl["metadata"]["namespace"]
+        # A hibernated cluster is deliberately stopped (e.g. ams's Gitea DB
+        # after the move to fra, kept as a fallback): nothing to archive.
+        if cl["metadata"].get("annotations", {}).get("cnpg.io/hibernation") == "on":
+            ok.append(f"{ns} pg hibernated")
+            continue
         c = cond(cl, "ContinuousArchiving")
         if not c or c["status"] != "True":
             problems.append(f"{ns}: Postgres WAL archiving {c['reason'] if c else 'unknown'}")
@@ -268,7 +273,10 @@ spec:
                     freegamesbot/db-dump vaultwarden/vaultwarden-backup
                 # CNPG clusters outside this cluster, checked in S3 (barman layout)
                 - name: S3_PG
-                  value: zitadel-pg/postgresql
+                  # Postgres archives outside this cluster, checked in S3
+                  # directly: Zitadel (VM) and, since 2026-12-11, Gitea in fra
+                  # (its own archive path; fra has no backup-check yet).
+                  value: zitadel-pg/postgresql gitea-pg-fra/postgresql
                 - name: S3_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
