@@ -270,7 +270,6 @@ spec:
                   value: >-
                     media/media-config-db-dump media/jellyfin-db-dump
                     uptime-kuma/db-dump jellyseerr/db-dump wireguard/db-dump
-                    vaultwarden/vaultwarden-backup
                 # CNPG clusters outside this cluster, checked in S3 (barman layout)
                 - name: S3_PG
                   # Postgres archives outside this cluster, checked in S3
