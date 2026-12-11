@@ -269,7 +269,7 @@ spec:
                 - name: DUMP_CRONJOBS
                   value: >-
                     media/media-config-db-dump media/jellyfin-db-dump
-                    uptime-kuma/db-dump jellyseerr/db-dump wireguard/db-dump
+                    uptime-kuma/db-dump jellyseerr/db-dump
                 # CNPG clusters outside this cluster, checked in S3 (barman layout)
                 - name: S3_PG
                   # Postgres archives outside this cluster, checked in S3
