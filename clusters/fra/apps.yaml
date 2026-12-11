@@ -23,3 +23,94 @@ spec:
     namespace: flux-system
   wait: true
   timeout: 10m0s
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cividle
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./cividle
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 10m0s
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: opencloud
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./opencloud
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 10m0s
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: dawarich
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./dawarich
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+    - name: cnpg-operator
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 5m0s
+  # fra-only (2026-12-11): recover the database from ams's barman archive
+  # (s3://k8up/dawarich-pg, server "postgresql") instead of initdb, and
+  # archive to its own path, like Gitea (clusters/fra/gitea.yaml). The
+  # volumes dawarich-public/-storage were restored from ams's final k8up
+  # snapshots before this was applied (clusters/fra/README.md).
+  patches:
+    - target:
+        kind: Cluster
+        name: postgresql
+      patch: |
+        - op: replace
+          path: /spec/bootstrap
+          value:
+            recovery:
+              source: dawarich-pg-ams
+        - op: add
+          path: /spec/externalClusters
+          value:
+            - name: dawarich-pg-ams
+              barmanObjectStore:
+                destinationPath: s3://k8up/dawarich-pg
+                serverName: postgresql
+                endpointURL: https://fra.fuga.cloud:8080
+                s3Credentials:
+                  accessKeyId: {name: k8up-s3-credentials, key: access-key-id}
+                  secretAccessKey: {name: k8up-s3-credentials, key: secret-access-key}
+                wal:
+                  compression: gzip
+                data:
+                  compression: gzip
+        - op: replace
+          path: /spec/backup/barmanObjectStore/destinationPath
+          value: s3://k8up/dawarich-pg-fra
