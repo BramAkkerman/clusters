@@ -57,3 +57,37 @@ change secrets there, and re-run the restore here before migrating apps
 that need them.
 
 Not yet: `backup-check` (would report every not-yet-migrated app), apps.
+
+## Gitea (first app to move)
+
+`clusters/fra/gitea.yaml` reuses `./apps/gitea` with fra-only patches:
+CNPG recovers from ams's barman archive (`s3://k8up/gitea-pg`, server
+`postgresql`) and archives to its own `s3://k8up/gitea-pg-fra`; Gitea
+starts with `replicaCount: 0` until its volume is restored. The file is
+only committed/pushed at cutover (recovery replays the WAL archive once,
+when the Cluster is created).
+
+Cutover (Gitea down ~15 min; ams's Flux can't fetch `Ak/apps` meanwhile,
+running apps are unaffected):
+
+1. ams: `flux suspend ks apps` (the gitea Kustomization), scale
+   `gitea/gitea` to 0.
+2. ams: one-off k8up `Backup` in `gitea` (final copy of
+   gitea-shared-storage to `k8up/gitea`); `SELECT pg_switch_wal()` on
+   `postgresql-1` and wait until that WAL is archived; then hibernate the
+   CNPG cluster (`cnpg.io/hibernation=on`) so nothing writes after it.
+3. Copy `gitea-tls` (with its cert-manager annotations) ams -> fra by pipe,
+   so the certificate is valid before DNS moves.
+4. Commit + push `clusters/fra/gitea.yaml`. Wait: CNPG recovery done
+   (Cluster healthy), chart created the empty PVC.
+5. fra: k8up `Restore` of the latest `k8up/gitea` snapshot into
+   `gitea-shared-storage` (runAsUser 1000, like the backup).
+6. Remove the `replicaCount: 0` patch, push. Gitea starts.
+7. Test before DNS: `curl --resolve git.meneerak.nl:443:81.24.13.30`,
+   `ssh -o HostKeyAlias=git.meneerak.nl git@81.24.13.30` (same host keys,
+   they're on the restored volume), repo/issue counts vs ams.
+8. DNS: `git.meneerak.nl` A record -> `81.24.13.30`. Check ams's and
+   fra's Flux both fetch `Ak/apps` from it.
+9. Keep ams's hibernated Gitea ~1 week as fallback (rollback = un-hibernate,
+   scale up, DNS back). backup-check on ams reports Gitea as down from
+   step 2 on: adjust it to the migration state.
