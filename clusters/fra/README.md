@@ -111,7 +111,8 @@ ak-cluster"; Secret `flux-system/gitea-apps-auth`, made by hand with
 `flux create secret git`), source in `gitea-apps-source.yaml`.
 
 Moved 2026-12-11: **yopass** (stateless), **cividle**, **opencloud**,
-**dawarich**. DNS: these have no own A record any more, the wildcard
+**dawarich**, **freegamesbot**, **filestash**. Waiting for media (they
+call ams-internal `*.media.svc` addresses): **jellyseerr**, **homepage**. DNS: these have no own A record any more, the wildcard
 `*.meneerak.nl` points at fra (`81.24.13.30`).
 
 Procedure per stateful app (what worked):
@@ -131,13 +132,15 @@ Procedure per stateful app (what worked):
 5. **Gotcha:** PVCs pre-created with `kubectl apply` make Flux fail with
    `spec is immutable` (field manager conflict). Fix: `kubectl patch pvc
    X --type=json -p '[{"op":"replace","path":"/metadata/managedFields","value":[{}]}]'`
-   and reconcile (Flux then owns the fields). Do this right after creating
-   the PVCs for the next apps.
+   and reconcile (Flux then owns the fields). Doing this right after
+   `kubectl create` of the PVCs (before Flux applies) avoids the error
+   (worked for freegamesbot/filestash).
 6. Remove the temporary restore Secrets/Restores on fra and ams.
 
 ams leftovers (suspended Kustomizations `apps`, `yopass`, `cividle`,
-`opencloud`, `dawarich`, their scaled-down Deployments, hibernated DBs
+`opencloud`, `dawarich`, `freegamesbot`, `filestash`, their scaled-down Deployments, hibernated DBs
 and volumes) stay as fallback until ~2026-12-18; then remove them from
 `clusters/emk/apps.yaml` / `gitea.yaml` (prune deletes them) and delete
 the one-off `k8up/cividle` repo. fra's k8up volume backups (gitea,
-opencloud, dawarich) aren't monitored yet: backup-check only runs on ams.
+opencloud, dawarich, freegamesbot, filestash) and freegamesbot's dump
+CronJob aren't monitored yet: backup-check only runs on ams.

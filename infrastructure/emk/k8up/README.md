@@ -29,9 +29,9 @@ with one prefix (= one restic repository) per app.
 | Uptime Kuma | `k8up/uptime-kuma` | monitors, history | SQLite dump | apps `uptime-kuma/README.md` |
 | Jellyseerr | `k8up/jellyseerr` | requests, settings | SQLite dump | apps `jellyseerr/README.md` |
 | wg-easy | `k8up/wireguard` | VPN server + client keys | SQLite dump | apps `wireguard/README.md` |
-| freegamesbot | `k8up/freegamesbot` | bot DB, config | SQLite dump | apps `freegamesbot/README.md` |
+| freegamesbot (**fra** since 2026-12-11) | `k8up/freegamesbot` | bot DB, config | SQLite dump | apps `freegamesbot/README.md` |
 | Technitium | `k8up/technitium` | DNS config, stats | plain | apps `technitium/README.md` |
-| Filestash | `k8up/filestash` | config, shares | plain | apps `filestash/README.md` |
+| Filestash (**fra** since 2026-12-11) | `k8up/filestash` | config, shares | plain | apps `filestash/README.md` |
 | Zitadel (zitadel-vm) | `k8up/zitadel-pg` | Postgres: users, every OIDC app | CNPG barman | below |
 
 No backup on purpose: cividle (saves are in Steam Cloud, the rest is
