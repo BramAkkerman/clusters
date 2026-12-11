@@ -1,0 +1,12 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: gitea-apps
+  namespace: flux-system
+spec:
+  interval: 1m0s
+  url: ssh://git@git.meneerak.nl/Ak/apps.git
+  ref:
+    branch: main
+  secretRef:
+    name: gitea-apps-auth   # created by hand: `flux create secret git` (own key for fra), public half = read-only deploy key "flux fra ak-cluster" on Ak/apps

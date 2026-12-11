@@ -1,0 +1,25 @@
+# fra cluster: apps from the Gitea repo Ak/apps (source gitea-apps), moved
+# one at a time from ams (clusters/emk/apps.yaml). Per app: deploy here,
+# copy its TLS cert, test via --resolve, switch its DNS record to
+# 81.24.13.30, then remove it from clusters/emk/apps.yaml (prune deletes
+# it on ams). Stateful apps first restore their volumes from ams's last
+# k8up backup (see clusters/fra/README.md).
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: yopass
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./yopass
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 10m0s
