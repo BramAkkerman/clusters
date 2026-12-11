@@ -1,0 +1,66 @@
+# Gitea in fra: the same ./apps/gitea manifests as ams (clusters/emk/apps.yaml,
+# Kustomization "apps"), with fra-only patches. Pushed only at cutover time:
+# CNPG's recovery bootstrap runs once, when the Cluster is created, and
+# replays the WAL archive up to that moment - so ams's Gitea must already be
+# stopped and its last WAL archived. Runbook: clusters/fra/README.md, "Gitea".
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: apps   # same name as on ams
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./apps/gitea
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config
+    - name: cnpg-operator
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  # no wait during the cutover: Gitea runs with 0 replicas until its volume
+  # is restored, which a health check would report as not ready
+  patches:
+    # 1. Database: recover from ams's barman archive (s3://k8up/gitea-pg,
+    #    server "postgresql") instead of initdb, and archive this cluster to
+    #    its own path - CNPG refuses to archive into a non-empty one, and
+    #    ams's archive must stay intact as the fallback.
+    - target:
+        kind: Cluster
+        name: postgresql
+      patch: |
+        - op: replace
+          path: /spec/bootstrap
+          value:
+            recovery:
+              source: gitea-pg-ams
+        - op: add
+          path: /spec/externalClusters
+          value:
+            - name: gitea-pg-ams
+              barmanObjectStore:
+                destinationPath: s3://k8up/gitea-pg
+                serverName: postgresql
+                endpointURL: https://fra.fuga.cloud:8080
+                s3Credentials:
+                  accessKeyId: {name: k8up-s3-credentials, key: access-key-id}
+                  secretAccessKey: {name: k8up-s3-credentials, key: secret-access-key}
+                wal:
+                  compression: gzip
+                data:
+                  compression: gzip
+        - op: replace
+          path: /spec/backup/barmanObjectStore/destinationPath
+          value: s3://k8up/gitea-pg-fra
+    # 2. Gitea itself starts with 0 replicas: the chart creates the
+    #    gitea-shared-storage PVC, k8up restores ams's last backup into it,
+    #    then this patch is removed (second push) and Gitea starts on the
+    #    restored repos + database.
+    - target:
+        kind: HelmRelease
+        name: gitea
+      patch: |
+        - op: add
+          path: /spec/values/replicaCount
+          value: 0
