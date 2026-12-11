@@ -46,6 +46,12 @@ Restore from ams (pod running, uninitialized):
    2026-12-09) and Zitadel OIDC login apply.
 4. Check: unsealed, same KV paths as ams, ESO's ClusterSecretStore Ready.
 
+**Done 2026-12-11** from ams snapshot `442872f6` (10:17 UTC, includes the
+recovery keys rotated 2026-12-09): unsealed, ESO's ClusterSecretStore
+Ready with fra's own service account, `shared/k8up-s3-credentials` read
+through it identical to ams's, first backup to `k8up/openbao-fra`
+succeeded (so the `k8up-snapshot` role works here too).
+
 Until the apps have moved, **ams's OpenBao stays the original**: add or
 change secrets there, and re-run the restore here before migrating apps
 that need them.
