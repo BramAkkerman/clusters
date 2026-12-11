@@ -108,16 +108,37 @@ stay).
 ### Root token
 
 Revoked 2026-12-08, once Zitadel login worked. When a root token is
-really needed (OIDC broken, policy lockout), generate a temporary one
-with 3 of the 5 recovery keys:
+really needed **without a login** (OIDC broken, policy lockout), use 3 of
+the 5 recovery keys. Since OpenBao 2.5.3 the unauthenticated endpoints for
+this are off by default, and 2.6+'s replacement (`sys/generate-root-token`)
+needs a token, so the plain `bao operator generate-root` CLI gets **403**,
+and even its `-decode` asks the API first. Tested end to end on fra
+2026-12-11 (recovery keys rotated 2026-12-09 work):
 
-```sh
-bao operator generate-root -init          # prints a nonce + OTP
-bao operator generate-root -nonce=<nonce> # once per recovery key, 3x
-bao operator generate-root -decode=<encoded token> -otp=<otp>
-```
+1. Temporarily allow the legacy endpoint: in the `openbao` HelmRelease's
+   `listener "tcp"` block add `disable_unauthed_generate_root_endpoints = false`
+   (or, if Flux/Git is what's broken: `flux suspend hr openbao`, edit
+   ConfigMap `openbao/openbao-config` by hand), then `kubectl delete pod
+   openbao-0` (auto-unseals).
+2. Inside the pod (`BAO_ADDR=http://127.0.0.1:8200`, no `BAO_TOKEN`):
+   ```sh
+   bao write -format=json -f sys/generate-root/attempt          # -> nonce, otp
+   bao write sys/generate-root/update key=<recovery key> nonce=<nonce>   # 3x
+   ```
+   The third answer has `encoded_token`.
+3. Decode by hand (the CLI's `-decode` needs a login): base64-decode
+   `encoded_token` (add `=` padding), XOR it bytewise with the OTP string;
+   the result is the token. With `base64`, `xxd` and `awk` that's a
+   one-liner in the pod (the 2026-12-11 test script is in the Claude
+   session log of that day; don't keep it in Git).
+4. Do the work, then `bao token revoke -self`, remove the listener line
+   again, restart the pod, `flux resume hr openbao`. Check:
+   `bao write -f sys/generate-root/attempt` without a token answers
+   `405 unsupported operation` again.
 
-Revoke it again afterwards (`bao token revoke -self`).
+Pipe the recovery keys from `secrets/openbao.yaml`
+(`sops -d --extract '["openbao"]["recovery_keys_base64"][N]'`) straight
+into the pod; never decrypt the whole file to the terminal.
 
 ## Mounts
 

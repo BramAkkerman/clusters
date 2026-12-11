@@ -60,6 +60,18 @@ Not yet: `backup-check` (would report every not-yet-migrated app), apps.
 
 ## Gitea (first app to move)
 
+**Moved 2026-12-11** (Gitea down 11:21-11:40 UTC, longest part waiting for
+the DNS change to publish). DB recovered to the last activity before the
+stop (5 repos, 30 issues, 6 users); volume from snapshot `8a403c13`; all
+SSH host keys identical; `git.meneerak.nl` -> `81.24.13.30`; ams's Flux
+fetches `Ak/apps` from it. ams fallback: Flux Kustomization `apps`
+**suspended** (resuming it would scale ams's Gitea back up), Gitea at 0,
+CNPG hibernated, its k8up Schedule and ScheduledBackup deleted (so they
+don't write stale copies into `k8up/gitea`). Delete ams's leftovers after
+~1 week (2026-12-18). backup-check (ams) watches `gitea-pg-fra` via S3;
+fra's k8up backup of the Gitea volume isn't watched until backup-check
+moves to fra.
+
 `clusters/fra/gitea.yaml` reuses `./apps/gitea` with fra-only patches:
 CNPG recovers from ams's barman archive (`s3://k8up/gitea-pg`, server
 `postgresql`) and archives to its own `s3://k8up/gitea-pg-fra`; Gitea

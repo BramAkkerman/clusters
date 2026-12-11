@@ -21,7 +21,7 @@ with one prefix (= one restic repository) per app.
 | App | Prefix | What | Pattern | Details |
 |---|---|---|---|---|
 | OpenBao | `k8up/openbao` | raft snapshot, hourly | backup command | clusters `infrastructure/emk/openbao/README.md` |
-| Gitea | `k8up/gitea`, `k8up/gitea-pg` | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` |
+| Gitea (**fra** since 2026-12-11) | `k8up/gitea`, `k8up/gitea-pg-fra` (ams's `k8up/gitea-pg` kept as fallback archive) | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` + fra patches in `clusters/fra/gitea.yaml` |
 | Dawarich | `k8up/dawarich`, `k8up/dawarich-pg` | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` |
 | OpenCloud | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
 | Vaultwarden | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
