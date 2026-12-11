@@ -19,8 +19,10 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  # no wait during the cutover: Gitea runs with 0 replicas until its volume
-  # is restored, which a health check would report as not ready
+  # Volume restored from ams's final k8up snapshot (8a403c13) on 2026-12-11;
+  # the 0-replica patch used during the cutover is gone again.
+  wait: true
+  timeout: 5m0s
   patches:
     # 1. Database: recover from ams's barman archive (s3://k8up/gitea-pg,
     #    server "postgresql") instead of initdb, and archive this cluster to
@@ -53,14 +55,3 @@ spec:
         - op: replace
           path: /spec/backup/barmanObjectStore/destinationPath
           value: s3://k8up/gitea-pg-fra
-    # 2. Gitea itself starts with 0 replicas: the chart creates the
-    #    gitea-shared-storage PVC, k8up restores ams's last backup into it,
-    #    then this patch is removed (second push) and Gitea starts on the
-    #    restored repos + database.
-    - target:
-        kind: HelmRelease
-        name: gitea
-      patch: |
-        - op: add
-          path: /spec/values/replicaCount
-          value: 0
