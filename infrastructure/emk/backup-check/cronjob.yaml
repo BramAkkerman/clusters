@@ -26,6 +26,10 @@ data:
     # "<destinationPath prefix>/<cluster name>" entries
     S3_PG = os.environ.get("S3_PG", "").split()
     WAL_MAX = timedelta(hours=6)   # CNPG forces a WAL switch every 5 min when there is any activity
+    # ...but only then: a quiet DB (Dawarich, nothing written for hours)
+    # makes no new WAL. Such entries get their own limit in S3_PG as
+    # "<prefix>/<cluster>=<hours>"; the daily base backup always writes WAL,
+    # so 26h still catches broken archiving.
 
     ctx, hdr = None, {}
     if API.startswith("https"):
@@ -215,6 +219,8 @@ data:
     # 4. CNPG clusters on other machines (zitadel-vm): read their barman backup
     #    layout in S3 - last finished base backup and newest archived WAL file.
     for p in S3_PG:
+        p, _, hrs = p.partition("=")
+        wal_max = timedelta(hours=int(hrs)) if hrs else WAL_MAX
         try:
             base, wal = barman_state(p)
         except Exception as e:
@@ -223,7 +229,7 @@ data:
         name = p.split("/")[0]
         if not base or NOW - base > DAY:
             problems.append(f"{name}: last base backup {age(base) + ' ago' if base else 'missing'}")
-        elif not wal or NOW - wal > WAL_MAX:
+        elif not wal or NOW - wal > wal_max:
             problems.append(f"{name}: newest WAL {age(wal) + ' ago' if wal else 'missing'}")
         else:
             ok.append(f"{name} base {age(base)}, wal {age(wal)}")
@@ -276,7 +282,7 @@ spec:
                   # directly: Zitadel (VM) and, since 2026-12-11, Gitea and
                   # Dawarich in fra (own archive paths; fra has no
                   # backup-check yet).
-                  value: zitadel-pg/postgresql gitea-pg-fra/postgresql dawarich-pg-fra/postgresql
+                  value: zitadel-pg/postgresql gitea-pg-fra/postgresql dawarich-pg-fra/postgresql=26
                 - name: S3_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
