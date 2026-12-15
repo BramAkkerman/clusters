@@ -45,6 +45,20 @@ spec:
       # Not backed up on purpose (no k8up Schedule in this namespace):
       # everything in them is reproducible.
     config:
+      # Agents register themselves with the LAPI; the chart only allows that
+      # from RFC1918 ranges, and Gardener's pod network isn't one (agents
+      # failed with "IP not in allowed range for auto registration").
+      # Whole block repeated because the chart takes it as one string.
+      # ${REGISTRATION_TOKEN} is filled in by the chart, not by Flux.
+      config.yaml.local: |
+        api:
+          server:
+            auto_registration:
+              enabled: true
+              token: "${REGISTRATION_TOKEN}"
+              allowed_ranges:
+                - "127.0.0.1/32"
+                - "100.96.0.0/11"   # fra pod network
       parsers:
         s02-enrich:
           # Never alert on (and later never ban) our own traffic.
