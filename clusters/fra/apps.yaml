@@ -227,17 +227,6 @@ spec:
     namespace: flux-system
   wait: true
   timeout: 10m0s
-  # TEMPORARY (2026-12-15 move): keep qBittorrent off until media-downloads
-  # (the in-progress Scorpion download) is restored, so Jellyfin and the
-  # *arrs don't wait for it. Remove once the restore is done.
-  patches:
-    - target:
-        kind: Deployment
-        name: qbittorrent
-      patch: |
-        - op: replace
-          path: /spec/replicas
-          value: 0
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
