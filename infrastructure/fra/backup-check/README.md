@@ -49,3 +49,32 @@ report is in the job's log:
 
 RBAC is a read-only ClusterRole on k8up/CNPG objects, CronJobs, pods and
 pod logs.
+
+## Second copy in ams (`replica-cronjob.yaml`, since 2026-12-15)
+
+Nightly (08:00) `rclone sync` of the whole `k8up` bucket (fra,
+`fra.fuga.cloud:8080`) to bucket `k8up-backup` in ams
+(`core.fuga.cloud:8080`):
+
+- `k8up-backup/current/` mirrors `k8up` (same layout: `current/<app>` is
+  each restic repo, `current/<app>-pg*/` each barman archive).
+- `k8up-backup/deleted/<date>/` holds what that night's sync would have
+  deleted or overwritten in `current/`, kept 30 days (purged by directory
+  date; moved objects keep their old mtime, so `--min-age` would purge them
+  at once). Protects against an emptied/damaged source propagating.
+- Key: OpenBao `secret/backup-replica/ams-s3` (`access-key-id`,
+  `secret-access-key`), an **ams-region** key used only for this. Fuga S3
+  keys are per region, so the fra key can't reach this bucket and vice
+  versa.
+- Watched like the dump jobs: `backup-check/k8up-replica` is in
+  `DUMP_CRONJOBS` (last success < 26h, last run not failed).
+
+**Restore from the ams copy** (fra S3 down): same procedures as in
+`infrastructure/emk/k8up/README.md`, with endpoint
+`https://core.fuga.cloud:8080`, the ams key above, and bucket
+`k8up-backup/current/<app>` (k8up: `bucket: k8up-backup/current/<app>`;
+CNPG: `destinationPath: s3://k8up-backup/current/<app>-pg`). Restic repo
+passwords are unchanged (in OpenBao). If OpenBao itself is what's lost:
+its raft snapshots are in `current/openbao-fra` (restic; that repo's
+password, the seal key and recovery keys are in `secrets/openbao.yaml`,
+sops), restore steps in `infrastructure/emk/openbao/README.md`.

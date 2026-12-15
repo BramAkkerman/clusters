@@ -1,0 +1,85 @@
+# Second copy of the whole `k8up` bucket (fra) in ams S3, bucket
+# `k8up-backup` (added 2026-12-15). Without it, a Frankfurt outage takes out
+# the apps and their backups at the same time. See README.md.
+#
+# - `current/`: mirror of fra's `k8up` bucket (restic repos are already
+#   encrypted; CNPG/barman archives incl. Zitadel's; OpenBao snapshots).
+# - `deleted/<date>/`: whatever a sync would delete or overwrite in
+#   `current/` (restic prune, barman retention, or a source that got emptied
+#   by mistake) is moved here instead (--backup-dir) and kept 30 days, so a
+#   mistake in fra doesn't silently propagate. Cleanup goes by the directory
+#   date, not object age: moved objects keep their original mtime.
+# - Own ams-only key (Fuga S3 keys are per region), so the fra key can't touch
+#   this copy. Watched by backup-check (DUMP_CRONJOBS).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ams-s3-credentials
+  namespace: backup-check
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: openbao}
+  target:
+    name: ams-s3-credentials
+  dataFrom:
+    - extract: {key: backup-replica/ams-s3}   # access-key-id, secret-access-key (ams region)
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: k8up-replica
+  namespace: backup-check
+spec:
+  schedule: "0 8 * * *"   # after the nightly backups (02:00-04:30) and Sunday's prunes (until ~06:30)
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 14400   # first run copies everything (~36 GB)
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: rclone
+              image: rclone/rclone:1.71
+              command: ["sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  day=$(date -u +%F)
+                  # rclone skips all deletions if anything failed (listing, copy),
+                  # and a non-zero exit fails the Job (set -e), which
+                  # backup-check reports. No pipe here: it would hide the exit code.
+                  rclone sync fra:k8up ams:k8up-backup/current \
+                    --backup-dir "ams:k8up-backup/deleted/$day" \
+                    --fast-list --transfers 8 --checkers 16 \
+                    --log-level NOTICE --stats 0
+                  cutoff=$(date -u -d "@$(( $(date +%s) - 30 * 86400 ))" +%F)
+                  for d in $(rclone lsf --dirs-only ams:k8up-backup/deleted/ 2>/dev/null); do
+                    d=${d%/}
+                    if [ "$d" \< "$cutoff" ]; then
+                      echo "purging deleted/$d (older than 30 days)"
+                      rclone purge "ams:k8up-backup/deleted/$d"
+                    fi
+                  done
+                  echo "replica done: $(rclone size ams:k8up-backup/current --fast-list 2>&1 | tr '\n' ' ')"
+              env:
+                - {name: RCLONE_CONFIG_FRA_TYPE, value: s3}
+                - {name: RCLONE_CONFIG_FRA_PROVIDER, value: Ceph}
+                - {name: RCLONE_CONFIG_FRA_ENDPOINT, value: "https://fra.fuga.cloud:8080"}
+                - name: RCLONE_CONFIG_FRA_ACCESS_KEY_ID
+                  valueFrom: {secretKeyRef: {name: k8up-s3-credentials, key: access-key-id}}
+                - name: RCLONE_CONFIG_FRA_SECRET_ACCESS_KEY
+                  valueFrom: {secretKeyRef: {name: k8up-s3-credentials, key: secret-access-key}}
+                - {name: RCLONE_CONFIG_AMS_TYPE, value: s3}
+                - {name: RCLONE_CONFIG_AMS_PROVIDER, value: Ceph}
+                - {name: RCLONE_CONFIG_AMS_ENDPOINT, value: "https://core.fuga.cloud:8080"}
+                - name: RCLONE_CONFIG_AMS_ACCESS_KEY_ID
+                  valueFrom: {secretKeyRef: {name: ams-s3-credentials, key: access-key-id}}
+                - name: RCLONE_CONFIG_AMS_SECRET_ACCESS_KEY
+                  valueFrom: {secretKeyRef: {name: ams-s3-credentials, key: secret-access-key}}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {memory: 512Mi}

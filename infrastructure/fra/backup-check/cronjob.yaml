@@ -277,6 +277,7 @@ spec:
                     media/media-config-db-dump media/jellyfin-db-dump
                     uptime-kuma/db-dump jellyseerr/db-dump wireguard/db-dump
                     freegamesbot/db-dump vaultwarden/vaultwarden-backup
+                    backup-check/k8up-replica
                 # CNPG clusters outside this cluster, checked in S3 (barman layout)
                 - name: S3_PG
                   # Only Zitadel (zitadel-vm). Gitea and Dawarich run in this
