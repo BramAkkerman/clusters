@@ -1,0 +1,122 @@
+# Every 15 minutes: is everything on this VM healthy? Reported to Uptime
+# Kuma's "Zitadel VM" push monitor on the fra cluster (status=up, or
+# status=down with the reasons). Kuma also alerts when pushes stop
+# (heartbeat interval 3600 s), e.g. if this VM is down. See README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flux-check-script
+  namespace: flux-check
+data:
+  check.py: |
+    import json, os, ssl, sys, urllib.error, urllib.parse, urllib.request
+    from datetime import datetime, timedelta, timezone
+
+    API = "https://kubernetes.default.svc"
+    SA = "/var/run/secrets/kubernetes.io/serviceaccount"
+    NOW = datetime.now(timezone.utc)
+    # Ready=Unknown means "reconciling right now": only a problem when it
+    # lasts, otherwise every upgrade would page.
+    GRACE = timedelta(minutes=30)
+    ctx = ssl.create_default_context(cafile=f"{SA}/ca.crt")
+    hdr = {"Authorization": "Bearer " + open(f"{SA}/token").read().strip()}
+
+    def get(path):
+        req = urllib.request.Request(API + path, headers=hdr)
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=30) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 404:          # kind not installed (e.g. OCIRepository)
+                return {"items": []}
+            raise
+
+    def ts(s):
+        return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+    FLUX = [
+        ("kustomize.toolkit.fluxcd.io/v1", "kustomizations"),
+        ("helm.toolkit.fluxcd.io/v2", "helmreleases"),
+        ("source.toolkit.fluxcd.io/v1", "gitrepositories"),
+        ("source.toolkit.fluxcd.io/v1", "helmrepositories"),
+        ("source.toolkit.fluxcd.io/v1", "helmcharts"),
+        ("source.toolkit.fluxcd.io/v1", "ocirepositories"),
+    ]
+
+    problems, n = [], 0
+    try:
+        for gv, kind in FLUX:
+            for o in get(f"/apis/{gv}/{kind}")["items"]:
+                n += 1
+                name = f"{kind[:-1]} {o['metadata']['namespace']}/{o['metadata']['name']}"
+                if o.get("spec", {}).get("suspend"):
+                    problems.append(f"{name}: suspended")
+                    continue
+                c = next((c for c in o.get("status", {}).get("conditions", []) if c["type"] == "Ready"), None)
+                if c is None:
+                    if NOW - ts(o["metadata"]["creationTimestamp"]) > GRACE:
+                        problems.append(f"{name}: no Ready condition")
+                elif c["status"] == "False" or (
+                        c["status"] == "Unknown" and NOW - ts(c["lastTransitionTime"]) > GRACE):
+                    problems.append(f"{name}: {c.get('reason')}: {c.get('message', '')[:120]}")
+
+        for d in get("/apis/apps/v1/namespaces/zitadel/deployments")["items"]:
+            want = d["spec"].get("replicas", 1)
+            have = d.get("status", {}).get("availableReplicas", 0)
+            if have < want:
+                problems.append(f"deployment zitadel/{d['metadata']['name']}: {have}/{want} available")
+        for c in get("/apis/postgresql.cnpg.io/v1/namespaces/zitadel/clusters")["items"]:
+            phase = c.get("status", {}).get("phase", "?")
+            if phase != "Cluster in healthy state":
+                problems.append(f"postgres zitadel/{c['metadata']['name']}: {phase}")
+    except Exception as e:             # can't even check: that's a problem too
+        problems.append(f"check failed: {type(e).__name__}: {e}"[:200])
+
+    report = ("DOWN: " + "; ".join(problems)) if problems else f"OK: {n} Flux objects, Zitadel, Postgres"
+    print(report)
+    q = urllib.parse.urlencode({"status": "down" if problems else "up", "msg": report[:250]})
+    with urllib.request.urlopen(os.environ["PUSH_URL"] + "?" + q, timeout=30) as r:
+        print("pushed", r.status)
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: flux-check
+  namespace: flux-check
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: flux-check
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: check
+              image: python:3.15.2-alpine
+              command: ["python3", "-I", "/scripts/check.py"]
+              env:
+                - name: PUSH_URL   # https://status.meneerak.nl/api/push/<token>, made by hand, see README.md
+                  valueFrom:
+                    secretKeyRef: {name: uptime-kuma-push, key: push-url}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: ["ALL"]}
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {memory: 64Mi}
+              volumeMounts:
+                - {name: script, mountPath: /scripts, readOnly: true}
+          volumes:
+            - name: script
+              configMap: {name: flux-check-script}

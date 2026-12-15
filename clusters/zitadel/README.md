@@ -7,7 +7,7 @@ repo over HTTPS from GitHub.
 ## Hand-made Secrets
 
 The VM can't reach OpenBao (it only lives inside the ak cluster) and has
-no External Secrets, so two Secrets are copies made by hand. OpenBao is
+no External Secrets, so three Secrets are copies made by hand. OpenBao is
 the original for both; re-run the copy after a rotation. Both copies pipe
 the value straight from source to the VM: nothing is printed.
 
@@ -15,6 +15,7 @@ the value straight from source to the VM: nothing is printed.
 |---|---|---|
 | `flux-system/flux-system` (`username` + `password`) | OpenBao `secret/zitadel-vm/github`, key `flux-token` | Flux, to fetch this repo from GitHub |
 | `zitadel/k8up-s3-credentials` | ak cluster `gitea/k8up-s3-credentials` (ESO, from OpenBao `secret/shared/k8up-s3-credentials`) | CNPG's WAL archive and base backups to `s3://k8up/zitadel-pg` |
+| `flux-check/uptime-kuma-push` (`push-url`) | OpenBao `secret/zitadel-vm/uptime-kuma` | the flux-check CronJob's push to Uptime Kuma |
 
 ### GitHub token for Flux
 
@@ -63,10 +64,9 @@ the same way, from `k get secret flux-system-previous -o json`.
 See `infrastructure/fra/k8up/README.md`, section Zitadel, for the copy
 command.
 
-## Not alerted yet
+## Alerting
 
-Nothing tells you when this VM's Flux stops syncing. A push monitor in
-Uptime Kuma is planned, but waits until Traefik on the ak cluster sees
-real client IPs (proxy protocol on the load balancer), so the push path
-can be opened to this VM's IP only. Until then, check now and then:
-`flux --context zitadel-vm get all -A --status-selector ready=false`.
+Since 2026-12-15: `infrastructure/zitadel/flux-check/` (README there)
+checks Flux, Zitadel and Postgres every 15 minutes and pushes to Uptime
+Kuma's "Zitadel VM" monitor, which also alerts when pushes stop. Manual
+check: `flux --context zitadel-vm get all -A --status-selector ready=false`.

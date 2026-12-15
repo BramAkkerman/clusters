@@ -1,0 +1,34 @@
+# Read-only: Flux objects, Zitadel's Deployment and its CNPG Cluster.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flux-check
+  namespace: flux-check
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: flux-check
+rules:
+  - apiGroups: ["kustomize.toolkit.fluxcd.io", "helm.toolkit.fluxcd.io", "source.toolkit.fluxcd.io"]
+    resources: ["kustomizations", "helmreleases", "gitrepositories", "helmrepositories", "helmcharts", "ocirepositories"]
+    verbs: ["list"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["list"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: flux-check
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: flux-check
+subjects:
+  - kind: ServiceAccount
+    name: flux-check
+    namespace: flux-check

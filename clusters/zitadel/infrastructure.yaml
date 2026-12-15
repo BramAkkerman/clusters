@@ -56,4 +56,18 @@ spec:
   timeout: 5m0s
   sourceRef:
     kind: GitRepository
+    name: flux-system---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-check
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./infrastructure/zitadel/flux-check
+  prune: true
+  wait: true
+  timeout: 5m0s
+  sourceRef:
+    kind: GitRepository
     name: flux-system
