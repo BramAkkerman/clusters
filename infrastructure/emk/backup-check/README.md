@@ -1,4 +1,7 @@
-# backup-check
+# backup-check (ams, no longer deployed)
+
+**Moved to fra on 2026-12-15: see `infrastructure/fra/backup-check`.** This
+copy stays until ams is deleted.
 
 Hourly CronJob (`:50`) that checks every backup in the cluster and reports
 to Uptime Kuma's **Backups** push monitor. Added 2026-12-08 because backups

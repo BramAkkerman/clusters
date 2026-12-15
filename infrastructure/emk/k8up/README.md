@@ -25,9 +25,9 @@ with one prefix (= one restic repository) per app.
 | Dawarich (**fra** since 2026-12-11) | `k8up/dawarich`, `k8up/dawarich-pg-fra` (ams's `k8up/dawarich-pg` kept as fallback archive) | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` + fra patch in `clusters/fra/apps.yaml` |
 | OpenCloud (**fra** since 2026-12-11) | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
 | Vaultwarden (**fra** since 2026-12-11) | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
-| media | `k8up/media` | Jellyfin + *arr config | SQLite dump | apps `media/README.md` |
-| Uptime Kuma | `k8up/uptime-kuma` | monitors, history | SQLite dump | apps `uptime-kuma/README.md` |
-| Jellyseerr | `k8up/jellyseerr` | requests, settings | SQLite dump | apps `jellyseerr/README.md` |
+| media (**fra** since 2026-12-15) | `k8up/media` | Jellyfin + *arr config | SQLite dump | apps `media/README.md` |
+| Uptime Kuma (**fra** since 2026-12-15) | `k8up/uptime-kuma` | monitors, history | SQLite dump | apps `uptime-kuma/README.md` |
+| Jellyseerr (**fra** since 2026-12-15) | `k8up/jellyseerr` | requests, settings | SQLite dump | apps `jellyseerr/README.md` |
 | wg-easy (**fra** since 2026-12-11) | `k8up/wireguard` | VPN server + client keys | SQLite dump | apps `wireguard/README.md` |
 | freegamesbot (**fra** since 2026-12-11) | `k8up/freegamesbot` | bot DB, config | SQLite dump | apps `freegamesbot/README.md` |
 | Technitium (**fra** since 2026-12-11) | `k8up/technitium` | DNS config, stats | plain | apps `technitium/README.md` |
@@ -38,6 +38,8 @@ No backup on purpose: cividle (saves are in Steam Cloud, the rest is
 re-downloadable Steam/Flatpak), homepage and yopass (stateless), and media's
 downloads, rclone cache and transcodes volumes (disposable).
 
+`k8up/vaultwarden-migration` and `k8up/media-downloads-migration`
+(2026-12-11/15) are one-off move copies too; delete with it.
 `k8up/cividle` is **not** a backup: a one-off restic repo (~8 GB, Gitea's
 repo password) used only to carry cividle's volume to fra on 2026-12-11.
 Delete that prefix together with the ams leftovers (~2026-12-18).
