@@ -20,9 +20,9 @@ with one prefix (= one restic repository) per app.
 
 | App | Prefix | What | Pattern | Details |
 |---|---|---|---|---|
-| OpenBao | `k8up/openbao-fra` (ams's old `k8up/openbao` until ams is gone) | raft snapshot, hourly | backup command | clusters `infrastructure/fra/openbao/README.md` |
-| Gitea (**fra** since 2026-12-11) | `k8up/gitea`, `k8up/gitea-pg-fra` (ams's `k8up/gitea-pg` kept as fallback archive) | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` + fra patches in `clusters/fra/gitea.yaml` |
-| Dawarich (**fra** since 2026-12-11) | `k8up/dawarich`, `k8up/dawarich-pg-fra` (ams's `k8up/dawarich-pg` kept as fallback archive) | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` + fra patch in `clusters/fra/apps.yaml` |
+| OpenBao | `k8up/openbao-fra` | raft snapshot, hourly | backup command | clusters `infrastructure/fra/openbao/README.md` |
+| Gitea (**fra** since 2026-12-11) | `k8up/gitea`, `k8up/gitea-pg-fra` | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` + fra patches in `clusters/fra/gitea.yaml` |
+| Dawarich (**fra** since 2026-12-11) | `k8up/dawarich`, `k8up/dawarich-pg-fra` | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` + fra patch in `clusters/fra/apps.yaml` |
 | OpenCloud (**fra** since 2026-12-11) | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
 | Vaultwarden (**fra** since 2026-12-11) | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
 | media (**fra** since 2026-12-15) | `k8up/media` | Jellyfin + *arr config | SQLite dump | apps `media/README.md` |
@@ -41,7 +41,8 @@ downloads, rclone cache and transcodes volumes (disposable).
 The one-off move copies `k8up/cividle`, `k8up/vaultwarden-migration` and
 `k8up/media-downloads-migration` (used only to carry volumes to fra,
 2026-12-11/15) were deleted on 2026-12-15, in fra and in the ams copy
-(`k8up-backup/current/`).
+(`k8up-backup/current/`). Same day, with the ams shoot being deleted:
+ams's own archives `k8up/gitea-pg`, `k8up/dawarich-pg` and `k8up/openbao`.
 
 ## Zitadel (zitadel-vm)
 

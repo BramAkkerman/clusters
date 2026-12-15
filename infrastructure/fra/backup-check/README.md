@@ -1,7 +1,6 @@
 # backup-check (fra)
 
-Runs in **fra** since 2026-12-15 (moved from ams with the last apps; ams's
-copy in `infrastructure/emk/backup-check` is no longer deployed).
+Runs in **fra** since 2026-12-15 (moved from ams with the last apps).
 
 Hourly CronJob (`:50`) that checks every backup in the cluster and reports
 to Uptime Kuma's **Backups** push monitor. Added 2026-12-08 because backups

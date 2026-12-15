@@ -1,0 +1,63 @@
+# CrowdSec, step 4 of the CrowdSec plan (plans.md): OBSERVE ONLY. Agents
+# read Traefik's JSON access logs and raise alerts/decisions in the LAPI,
+# but nothing enforces them until the bouncer (step 5) exists. See README.md.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: crowdsec
+  namespace: flux-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: crowdsec
+      version: "0.24.x"
+      sourceRef:
+        kind: HelmRepository
+        name: crowdsec
+        namespace: flux-system
+  targetNamespace: crowdsec
+  values:
+    container_runtime: containerd   # Gardener nodes: CRI log format
+    agent:
+      # DaemonSet: each agent tails the Traefik pod logs on its own node.
+      acquisition:
+        - namespace: traefik
+          podName: traefik-traefik-*
+          program: traefik
+      env:
+        - name: COLLECTIONS
+          value: "crowdsecurity/traefik"   # parser + http scenarios + http-cve
+      # Chart default is 500m request per agent (x3 nodes of 1.92 CPU).
+      resources:
+        requests: {cpu: 50m, memory: 100Mi}
+        limits: {memory: 250Mi}
+      metrics:
+        enabled: false   # no Prometheus in this cluster
+    lapi:
+      resources:
+        requests: {cpu: 50m, memory: 150Mi}
+        limits: {memory: 500Mi}
+      metrics:
+        enabled: false
+      # Two 1Gi PVCs (chart default): data = SQLite with alerts, decisions
+      # and later the bouncer key; config = the Central API credentials.
+      # Not backed up on purpose (no k8up Schedule in this namespace):
+      # everything in them is reproducible.
+    config:
+      parsers:
+        s02-enrich:
+          # Never alert on (and later never ban) our own traffic.
+          # crowdsecurity/whitelists already covers RFC1918/loopback.
+          allowlist.yaml: |
+            name: meneerak/allowlist
+            description: "Own networks and addresses"
+            whitelist:
+              reason: "own infrastructure or home"
+              cidr:
+                - 10.250.0.0/16    # fra node network
+                - 100.96.0.0/11    # fra pod network
+              ip:
+                - 81.24.14.145     # fra node egress (Uptime Kuma, apps calling themselves)
+                - 81.24.6.55       # zitadel-vm
+                - 86.94.73.126     # home (2026-12-04)

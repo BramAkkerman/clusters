@@ -1,9 +1,6 @@
-# fra cluster: apps from the Gitea repo Ak/apps (source gitea-apps), moved
-# one at a time from ams (clusters/emk/apps.yaml). Per app: deploy here,
-# copy its TLS cert, test via --resolve, switch its DNS record to
-# 81.24.13.30, then remove it from clusters/emk/apps.yaml (prune deletes
-# it on ams). Stateful apps first restore their volumes from ams's last
-# k8up backup (see clusters/fra/README.md).
+# fra cluster: apps from the Gitea repo Ak/apps (source gitea-apps). Moved
+# here one at a time from the ams cluster (2026-12-11/15, procedure in
+# clusters/fra/README.md). A new app needs a Kustomization block here.
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization

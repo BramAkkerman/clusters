@@ -1,7 +1,8 @@
 # fra (shoot `ak-cluster`)
 
-Migration target for the ams cluster (`clusters/emk`), see the fra plan in
-`~/personal/plans.md`. Region fra (Cyso/Fuga Frankfurt), 3 zones
+The only app cluster since 2026-12-15. It replaced the ams cluster (shoot
+`ak`, `clusters/emk` + `infrastructure/emk`, deleted 2026-12-15; still in
+git history), see the fra plan in `~/personal/plans.md`. Region fra (Cyso/Fuga Frankfurt), 3 zones
 (fra-a/b/c), s5.small workers, autoscaler max 5. Context `ak-fra-oidc`
 (OIDC via Zitadel; ClusterRoleBinding `oidc-bram-admin` made by hand, like
 on ams).
@@ -138,13 +139,10 @@ Procedure per stateful app (what worked):
    (worked for freegamesbot/filestash).
 6. Remove the temporary restore Secrets/Restores on fra and ams.
 
-ams leftovers (suspended Kustomizations `apps`, `yopass`, `cividle`,
-`opencloud`, `dawarich`, `freegamesbot`, `filestash`, `vaultwarden`, `wireguard`, `technitium`, `media`,
-`jellyseerr`, `uptime-kuma`, `homepage`, their scaled-down Deployments, hibernated DBs
-and volumes) stay as fallback until ~2026-12-18; then remove them from
-`clusters/emk/apps.yaml` / `gitea.yaml` (prune deletes them) and delete
-the one-off `k8up/cividle`, `k8up/vaultwarden-migration` and
-`k8up/media-downloads-migration` repos.
+ams leftovers: all gone on 2026-12-15. Volumes deleted, shoot deleted,
+`clusters/emk` and `infrastructure/emk` removed from git, the one-off
+`k8up/cividle`, `k8up/vaultwarden-migration` and
+`k8up/media-downloads-migration` repos and ams's archives deleted from S3.
 
 Vaultwarden specifics: its normal backup is a SQLite dump that needs the
 app running, so for the move the app was stopped and the whole
