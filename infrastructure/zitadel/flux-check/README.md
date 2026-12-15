@@ -4,8 +4,9 @@ Every 15 minutes a CronJob checks this VM and pushes the result to Uptime
 Kuma's push monitor **"Zitadel VM"** on the fra cluster:
 
 - every Flux object (Kustomizations, HelmReleases, sources) is Ready and
-  not suspended. `Ready=Unknown` (busy reconciling) only counts after
-  30 minutes;
+  not suspended. Not Ready only counts after 30 minutes in that state:
+  during a normal update objects are briefly Unknown or "dependency not
+  ready" (seen on the first run, 2026-12-15);
 - Zitadel's Deployment has all replicas available;
 - the CNPG cluster `zitadel/postgresql` is "Cluster in healthy state".
 

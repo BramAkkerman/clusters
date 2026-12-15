@@ -15,8 +15,11 @@ data:
     API = "https://kubernetes.default.svc"
     SA = "/var/run/secrets/kubernetes.io/serviceaccount"
     NOW = datetime.now(timezone.utc)
-    # Ready=Unknown means "reconciling right now": only a problem when it
-    # lasts, otherwise every upgrade would page.
+    # Not Ready is only a problem when it lasts: during every normal update
+    # objects are briefly Ready=Unknown (reconciling) or Ready=False with
+    # DependencyNotReady (waiting for the previous one in the chain). A real
+    # failure (expired token, broken build) stays and is reported after this.
+    # lastTransitionTime only changes when the status changes.
     GRACE = timedelta(minutes=30)
     ctx = ssl.create_default_context(cafile=f"{SA}/ca.crt")
     hdr = {"Authorization": "Bearer " + open(f"{SA}/token").read().strip()}
@@ -56,8 +59,7 @@ data:
                 if c is None:
                     if NOW - ts(o["metadata"]["creationTimestamp"]) > GRACE:
                         problems.append(f"{name}: no Ready condition")
-                elif c["status"] == "False" or (
-                        c["status"] == "Unknown" and NOW - ts(c["lastTransitionTime"]) > GRACE):
+                elif c["status"] != "True" and NOW - ts(c["lastTransitionTime"]) > GRACE:
                     problems.append(f"{name}: {c.get('reason')}: {c.get('message', '')[:120]}")
 
         for d in get("/apis/apps/v1/namespaces/zitadel/deployments")["items"]:
