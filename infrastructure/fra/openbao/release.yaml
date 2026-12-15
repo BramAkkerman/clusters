@@ -19,10 +19,19 @@ spec:
   targetNamespace: openbao
   releaseName: openbao   # services become openbao / openbao-active, SA openbao (referenced in README.md's auth config)
   install:
+    remediation:
+      retries: 3
     createNamespace: true
     # The pod only turns Ready after the one-time init (README.md); waiting
     # for it would fail the first install.
     disableWait: true
+  # Retry a failed upgrade 3 times; if the last one fails too, roll back to
+  # the last working release (Kubernetes objects only, never volume data).
+  # Without this, one failed upgrade leaves the HelmRelease Stalled.
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
   values:
     injector:
       enabled: false   # apps get Secrets via ESO, not sidecars

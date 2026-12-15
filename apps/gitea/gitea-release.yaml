@@ -13,6 +13,16 @@ spec:
         kind: HelmRepository
         name: gitea
         namespace: gitea
+  install:
+    remediation:
+      retries: 3
+  # Retry a failed upgrade 3 times; if the last one fails too, roll back to
+  # the last working release (Kubernetes objects only, never volume data).
+  # Without this, one failed upgrade leaves the HelmRelease Stalled.
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
   values:
     image:
       tag: "1.27.1"   # pinned explicitly, not left to the "12.x" chart range's own appVersion default - 1.27.0 (what we were actually running) is the last version vulnerable to CVE-2026-60004 (CVSS 9.8, RCE via a crafted hooks/post-index-change file landing in a temp bare clone's real .git/hooks during diffpatch; fixed in 1.27.1 by using a non-bare working-tree clone instead). Confirmed actively probed against this exact instance by multiple self-registered accounts.

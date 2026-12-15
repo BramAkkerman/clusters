@@ -15,4 +15,14 @@ spec:
         namespace: flux-system
   targetNamespace: cnpg-system
   install:
+    remediation:
+      retries: 3
     createNamespace: true
+
+  # Retry a failed upgrade 3 times; if the last one fails too, roll back to
+  # the last working release (Kubernetes objects only, never volume data).
+  # Without this, one failed upgrade leaves the HelmRelease Stalled.
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
