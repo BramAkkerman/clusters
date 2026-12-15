@@ -3,3 +3,20 @@ kind: Kustomization
 resources:
 - gotk-components.yaml
 - gotk-sync.yaml
+# Measured 2026-12-15: helm-controller ~177Mi, kustomize-controller ~118Mi,
+# both above the bootstrap default request of 64Mi. Limits stay at 1Gi.
+patches:
+- target:
+    kind: Deployment
+    name: helm-controller
+  patch: |
+    - op: replace
+      path: /spec/template/spec/containers/0/resources/requests/memory
+      value: 224Mi
+- target:
+    kind: Deployment
+    name: kustomize-controller
+  patch: |
+    - op: replace
+      path: /spec/template/spec/containers/0/resources/requests/memory
+      value: 160Mi

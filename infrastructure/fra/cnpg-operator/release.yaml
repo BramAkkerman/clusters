@@ -16,3 +16,8 @@ spec:
   targetNamespace: cnpg-system
   install:
     createNamespace: true
+  values:
+    # Measured 2026-12-15: ~50Mi.
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 256Mi}

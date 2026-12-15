@@ -47,6 +47,26 @@ spec:
                 path: /spec/loadBalancerIP
                 value: 81.24.14.127
   values:
+    # Two replicas on different nodes (2026-12-15): the shoot auto-updates in
+    # its 07:00-08:00 UTC window, and with one pod every site was down while
+    # its node was replaced. The PDB keeps one up during a drain.
+    deployment:
+      replicas: 2
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 1
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+                app.kubernetes.io/instance: traefik-traefik-traefik
+    # Measured 2026-12-15: ~120Mi, a few m CPU.
+    resources:
+      requests: {cpu: 50m, memory: 160Mi}
+      limits: {memory: 512Mi}
     api:
       insecure: true   # /api/* on the internal "traefik" entrypoint (:8080) for homepage's widget; never on the LB - see dashboard-service.yaml.
     # Access logs as JSON on stdout - CrowdSec's agent parses these. User-Agent

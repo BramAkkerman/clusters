@@ -19,3 +19,15 @@ spec:
   values:
     crds:
       enabled: true
+    # Measured 2026-12-15: controller ~40Mi, cainjector ~60Mi, webhook ~16Mi.
+    resources:
+      requests: {cpu: 10m, memory: 64Mi}
+      limits: {memory: 256Mi}
+    cainjector:
+      resources:
+        requests: {cpu: 10m, memory: 96Mi}
+        limits: {memory: 256Mi}
+    webhook:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 128Mi}
