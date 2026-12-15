@@ -43,7 +43,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: rclone
-              image: rclone/rclone:1.71
+              image: rclone/rclone:1.71.2   # pinned 2026-12-15 (what the first sync ran); bump deliberately
               command: ["sh", "-c"]
               args:
                 - |
