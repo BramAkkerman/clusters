@@ -38,11 +38,10 @@ No backup on purpose: cividle (saves are in Steam Cloud, the rest is
 re-downloadable Steam/Flatpak), homepage and yopass (stateless), and media's
 downloads, rclone cache and transcodes volumes (disposable).
 
-`k8up/vaultwarden-migration` and `k8up/media-downloads-migration`
-(2026-12-11/15) are one-off move copies too; delete with it.
-`k8up/cividle` is **not** a backup: a one-off restic repo (~8 GB, Gitea's
-repo password) used only to carry cividle's volume to fra on 2026-12-11.
-Delete that prefix together with the ams leftovers (~2026-12-18).
+The one-off move copies `k8up/cividle`, `k8up/vaultwarden-migration` and
+`k8up/media-downloads-migration` (used only to carry volumes to fra,
+2026-12-11/15) were deleted on 2026-12-15, in fra and in the ams copy
+(`k8up-backup/current/`).
 
 ## Zitadel (zitadel-vm)
 
