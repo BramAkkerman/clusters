@@ -15,7 +15,7 @@ Chart `openbao` 0.30.x (OpenBao v2.7.3). Set up 2026-12.
 | Static seal key (32 bytes) | Secret `openbao/openbao-unseal-key` (created by hand) | Vaultwarden, `secrets/openbao.yaml` (sops) |
 | Recovery keys (5 shares, 3 needed) | - | Vaultwarden, `secrets/openbao.yaml` |
 | Root token | revoked 2026-12-08 (log in via Zitadel, see below) | - |
-| Backup's restic password (`k8up/openbao-fra`, same as `k8up/gitea`) | Secret `openbao/k8up-repo-password` (by hand), OpenBao `secret/gitea/k8up-repo-password` | `secrets/openbao.yaml` (`k8up_repo_password`, since 2026-12-08) |
+| Backup's restic password (`k8up/openbao-fra`, own password since 2026-12-15, before that shared with `k8up/gitea`) | Secret `openbao/k8up-repo-password` (by hand) | `secrets/openbao.yaml` (`k8up_repo_password`, since 2026-12-08) |
 
 Without that restic password the OpenBao backup can't be read, and the
 password otherwise lives only inside OpenBao itself: the sops copy breaks
