@@ -122,8 +122,10 @@ through a gate before anything else.
   k8up docs say only RWX). Give every PVC an explicit
   `k8up.io/backup: "true"`/`"false"` in its git manifest (Flux strips
   live-only annotations). Found when a test backup swept up Vaultwarden's
-  live SQLite PVC. CNPG's `Cluster` has no field for PVC annotations, so the
-  Postgres PVCs' `"false"` is live-only; reconfirm now and then.
+  live SQLite PVC. The Postgres PVCs get `"false"` through the CNPG
+  `Cluster`'s `spec.inheritedMetadata` (since 2026-12-15; before that it
+  was set by hand on ams and got lost in the move to fra, which backup-check
+  caught as unreadable `pgdata` files).
 - **The backup pod runs as k8up's non-root user by default.** Files that are
   0600/0770 for the app's user fail with "error occurred during backup", and
   the Backup still reports Succeeded. Set `backup.podSecurityContext.runAsUser`

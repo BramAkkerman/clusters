@@ -4,6 +4,14 @@ metadata:
   name: postgresql
   namespace: gitea
 spec:
+  # k8up backs up every PVC in a namespace with a Schedule unless annotated
+  # (BACKUP_SKIP_WITHOUT_ANNOTATION=false). Postgres is backed up by CNPG's
+  # barman instead; a file copy of the live data dir is useless. CNPG passes
+  # this on to the PVCs it creates. Was a live-only annotation on ams and got
+  # lost in the move to fra (2026-12-15).
+  inheritedMetadata:
+    annotations:
+      k8up.io/backup: "false"
   instances: 1
   resources:
     requests:
