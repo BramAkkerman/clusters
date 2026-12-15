@@ -30,7 +30,7 @@ spec:
   # local disk. Same "k8up" bucket/credentials as the ak cluster, own prefix.
   # k8up-s3-credentials is created by hand on this VM (no ESO here), from
   # OpenBao shared/k8up-s3-credentials - see the ak cluster's
-  # infrastructure/emk/k8up/README.md, "Zitadel (zitadel-vm)".
+  # infrastructure/fra/k8up/README.md, "Zitadel (zitadel-vm)".
   backup:
     barmanObjectStore:
       destinationPath: "s3://k8up/zitadel-pg"

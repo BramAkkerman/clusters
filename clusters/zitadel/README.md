@@ -60,7 +60,7 @@ the same way, from `k get secret flux-system-previous -o json`.
 
 ### S3 credentials for the Zitadel backups
 
-See `infrastructure/emk/k8up/README.md`, section Zitadel, for the copy
+See `infrastructure/fra/k8up/README.md`, section Zitadel, for the copy
 command.
 
 ## Not alerted yet

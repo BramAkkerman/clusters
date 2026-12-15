@@ -6,7 +6,7 @@
 # isn't a valid restore point. See postgresql-cluster.yaml's
 # barmanObjectStore backup instead - CNPG's own native mechanism for
 # that PVC. (k8up itself is installed in the other cluster/repo -
-# infrastructure/emk/k8up in the `clusters` GitHub repo - this Schedule
+# infrastructure/fra/k8up in the `clusters` GitHub repo - this Schedule
 # just targets this namespace the same way apps/opencloud and
 # apps/dawarich do in the `personal`/`apps` Gitea repo.)
 apiVersion: k8up.io/v1

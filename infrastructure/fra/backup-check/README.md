@@ -70,11 +70,11 @@ Nightly (08:00) `rclone sync` of the whole `k8up` bucket (fra,
   `DUMP_CRONJOBS` (last success < 26h, last run not failed).
 
 **Restore from the ams copy** (fra S3 down): same procedures as in
-`infrastructure/emk/k8up/README.md`, with endpoint
+`infrastructure/fra/k8up/README.md`, with endpoint
 `https://core.fuga.cloud:8080`, the ams key above, and bucket
 `k8up-backup/current/<app>` (k8up: `bucket: k8up-backup/current/<app>`;
 CNPG: `destinationPath: s3://k8up-backup/current/<app>-pg`). Restic repo
 passwords are unchanged (in OpenBao). If OpenBao itself is what's lost:
 its raft snapshots are in `current/openbao-fra` (restic; that repo's
 password, the seal key and recovery keys are in `secrets/openbao.yaml`,
-sops), restore steps in `infrastructure/emk/openbao/README.md`.
+sops), restore steps in `infrastructure/fra/openbao/README.md`.

@@ -20,7 +20,7 @@ with one prefix (= one restic repository) per app.
 
 | App | Prefix | What | Pattern | Details |
 |---|---|---|---|---|
-| OpenBao | `k8up/openbao` | raft snapshot, hourly | backup command | clusters `infrastructure/emk/openbao/README.md` |
+| OpenBao | `k8up/openbao-fra` (ams's old `k8up/openbao` until ams is gone) | raft snapshot, hourly | backup command | clusters `infrastructure/fra/openbao/README.md` |
 | Gitea (**fra** since 2026-12-11) | `k8up/gitea`, `k8up/gitea-pg-fra` (ams's `k8up/gitea-pg` kept as fallback archive) | shared storage PVC; Postgres | plain + CNPG barman | clusters `apps/gitea/` + fra patches in `clusters/fra/gitea.yaml` |
 | Dawarich (**fra** since 2026-12-11) | `k8up/dawarich`, `k8up/dawarich-pg-fra` (ams's `k8up/dawarich-pg` kept as fallback archive) | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` + fra patch in `clusters/fra/apps.yaml` |
 | OpenCloud (**fra** since 2026-12-11) | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
@@ -56,7 +56,7 @@ Before that the database lived only on the VM's local disk.
 The S3 credentials Secret is hand-made on the VM, copied from this
 cluster without printing it:
 
-    kubectl --context ak-oidc -n gitea get secret k8up-s3-credentials -o json \
+    kubectl --context ak-fra-oidc -n gitea get secret k8up-s3-credentials -o json \
       | jq '{apiVersion:"v1",kind:"Secret",type:"Opaque",metadata:{name:"k8up-s3-credentials",namespace:"zitadel"},data:.data}' \
       | kubectl --context zitadel-vm apply -f -
 

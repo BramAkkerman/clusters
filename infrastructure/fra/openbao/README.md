@@ -15,7 +15,7 @@ Chart `openbao` 0.30.x (OpenBao v2.7.3). Set up 2026-12.
 | Static seal key (32 bytes) | Secret `openbao/openbao-unseal-key` (created by hand) | Vaultwarden, `secrets/openbao.yaml` (sops) |
 | Recovery keys (5 shares, 3 needed) | - | Vaultwarden, `secrets/openbao.yaml` |
 | Root token | revoked 2026-12-08 (log in via Zitadel, see below) | - |
-| Backup's restic password (`k8up/openbao`, same as `k8up/gitea`) | Secret `openbao/k8up-repo-password` (by hand), OpenBao `secret/gitea/k8up-repo-password` | `secrets/openbao.yaml` (`k8up_repo_password`, since 2026-12-08) |
+| Backup's restic password (`k8up/openbao-fra`, same as `k8up/gitea`) | Secret `openbao/k8up-repo-password` (by hand), OpenBao `secret/gitea/k8up-repo-password` | `secrets/openbao.yaml` (`k8up_repo_password`, since 2026-12-08) |
 
 Without that restic password the OpenBao backup can't be read, and the
 password otherwise lives only inside OpenBao itself: the sops copy breaks
@@ -25,7 +25,7 @@ copy too (`secrets/zitadel.yaml`, same as `personal/secrets/zitadel.yaml`).
 
 `secrets/openbao.yaml` is encrypted with the same age key as
 `personal/secrets/` (`.sops.yaml` at this repo's root). It's outside
-`clusters/emk`, so Flux never applies it. Read it with
+any `clusters/<cluster>` path, so Flux never applies it. Read it with
 `sops -d secrets/openbao.yaml`. **Not in Vaultwarden alone**: Vaultwarden
 runs in this cluster, so after losing the cluster only a logged-in,
 recently-synced device would still have it. The GitHub copy only needs
@@ -50,7 +50,7 @@ Before the first deploy, these Secrets must exist in `openbao` (all by hand):
 Then, with the pod running but not Ready (uninitialized):
 
 ```sh
-k() { kubectl --context ak-oidc -n openbao "$@"; }
+k() { kubectl --context ak-fra-oidc -n openbao "$@"; }
 # init - output goes straight into secrets/openbao.yaml, never the terminal
 k exec openbao-0 -- bao operator init -format=json > init.json   # then sops it, delete init.json
 export BAO_TOKEN=<root token>   # inside the pod: k exec -it openbao-0 -- sh
@@ -90,7 +90,7 @@ what's checked. To add someone, add their `sub` to the role's
 No public ingress: reach it with a port-forward (or over the VPN).
 
 ```sh
-kubectl --context ak-oidc -n openbao port-forward svc/openbao 8200:8200
+kubectl --context ak-fra-oidc -n openbao port-forward svc/openbao 8200:8200
 # UI: http://localhost:8200/ui -> method OIDC, role "admin"
 # CLI (brew install openbao):
 export BAO_ADDR=http://localhost:8200
@@ -174,8 +174,8 @@ then an `ExternalSecret` next to the app (see
 
 ## Backups
 
-`backup-schedule.yaml`: hourly k8up backup to `k8up/openbao` in the shared
-fra bucket. k8up runs the `k8up.io/backupcommand` annotation (in
+`backup-schedule.yaml`: hourly k8up backup to `k8up/openbao-fra` in the
+shared fra bucket (ams wrote to `k8up/openbao`). k8up runs the `k8up.io/backupcommand` annotation (in
 `release.yaml`) inside the pod. It logs in with the pod's own service
 account (role `k8up-snapshot`), runs `bao operator raft snapshot save` and
 stores the snapshot. The data PVC itself is excluded
@@ -190,7 +190,7 @@ key**. On a fresh install:
 1. Create `openbao-unseal-key` from `secrets/openbao.yaml` (same key and
    `current_key_id`), deploy, `bao operator init` the empty node (throwaway
    root token).
-2. Get the snapshot: `restic -r s3:https://fra.fuga.cloud:8080/k8up/openbao dump latest /openbao-openbao.snap > openbao.snap`
+2. Get the snapshot: `restic -r s3:https://fra.fuga.cloud:8080/k8up/openbao-fra dump latest /openbao-openbao.snap > openbao.snap`
    (run `restic snapshots` first for the exact file name).
 3. `kubectl cp` it into the pod and run
    `bao operator raft snapshot restore -force /tmp/openbao.snap` with the
