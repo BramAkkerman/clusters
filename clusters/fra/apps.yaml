@@ -208,3 +208,90 @@ spec:
     namespace: flux-system
   wait: true
   timeout: 10m0s
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: media
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./media
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 10m0s
+  # TEMPORARY (2026-12-15 move): keep qBittorrent off until media-downloads
+  # (the in-progress Scorpion download) is restored, so Jellyfin and the
+  # *arrs don't wait for it. Remove once the restore is done.
+  patches:
+    - target:
+        kind: Deployment
+        name: qbittorrent
+      patch: |
+        - op: replace
+          path: /spec/replicas
+          value: 0
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: jellyseerr
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./jellyseerr
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 10m0s
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: uptime-kuma
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./uptime-kuma
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 10m0s
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: homepage
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./homepage
+  prune: true
+  dependsOn:
+    - name: cert-manager-config
+    - name: external-secrets-config   # ExternalSecret CRD + the openbao ClusterSecretStore
+  sourceRef:
+    kind: GitRepository
+    name: gitea-apps
+    namespace: flux-system
+  wait: true
+  timeout: 5m0s
