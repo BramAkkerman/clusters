@@ -12,7 +12,17 @@ spec:
   inheritedMetadata:
     annotations:
       k8up.io/backup: "false"
+      # Lets the cluster-autoscaler move this pod (it has an emptyDir) - see
+      # enablePDB below.
+      cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
   instances: 1
+  # No PodDisruptionBudget (2026-12-18): with one instance CNPG's PDB allows
+  # 0 disruptions, so the cluster-autoscaler could never empty the node this
+  # pod runs on (an idle 4th node stayed up for days). Cost: when the
+  # autoscaler consolidates, the database is down ~1 min while the pod moves
+  # and its volume reattaches. Node rollouts drained it anyway (Gardener
+  # ignores PDBs after its drain timeout).
+  enablePDB: false
   resources:
     requests:
       cpu: 50m
