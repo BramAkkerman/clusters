@@ -46,6 +46,8 @@ spec:
       enabled: true
       size: 10Gi
     gitea:
+      podAnnotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"   # the autoscaler never removes the node Gitea runs on: a single pod on a RWO volume, so an eviction is a 2-3 min outage (2026-12-18). Costs ~nothing, worker-ak-1 keeps min 2 nodes anyway. Postgres keeps safe-to-evict "true" (restarts in seconds). Gardener node rolls still move it.
       admin:
         existingSecret: gitea-admin   # from OpenBao, see external-secrets.yaml
       config:
