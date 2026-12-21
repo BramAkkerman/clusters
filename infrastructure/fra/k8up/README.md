@@ -25,7 +25,8 @@ with one prefix (= one restic repository) per app.
 | Dawarich (**fra** since 2026-12-11) | `k8up/dawarich`, `k8up/dawarich-pg-fra` | PVCs; Postgres | plain + CNPG barman | apps `dawarich/README.md` + fra patch in `clusters/fra/apps.yaml` |
 | OpenCloud (**fra** since 2026-12-11) | `k8up/opencloud` | files + LDAP | plain | apps `opencloud/README.md` |
 | Vaultwarden (**fra** since 2026-12-11) | `k8up/vaultwarden` | vault | SQLite dump (staging PVC) | apps `vaultwarden/README.md` |
-| media (**fra** since 2026-12-15) | `k8up/media` | Jellyfin + *arr config | SQLite dump | apps `media/README.md` |
+| media (**fra** since 2026-12-15) | `k8up/media` | *arr config (and Jellyfin until 2026-12-21) | SQLite dump | apps `media/README.md` |
+| jellyfin (since 2026-12-21) | `k8up/jellyfin` | Jellyfin config | SQLite dump | apps `jellyfin/README.md` |
 | Uptime Kuma (**fra** since 2026-12-15) | `k8up/uptime-kuma` | monitors, history | SQLite dump | apps `uptime-kuma/README.md` |
 | Jellyseerr (**fra** since 2026-12-15) | `k8up/jellyseerr` | requests, settings | SQLite dump | apps `jellyseerr/README.md` |
 | wg-easy (**fra** since 2026-12-11) | `k8up/wireguard` | VPN server + client keys | SQLite dump | apps `wireguard/README.md` |

@@ -274,7 +274,7 @@ spec:
                 # SQLite dump CronJobs to check (namespace/name)
                 - name: DUMP_CRONJOBS
                   value: >-
-                    media/media-config-db-dump media/jellyfin-db-dump
+                    media/media-config-db-dump jellyfin/db-dump
                     uptime-kuma/db-dump jellyseerr/db-dump wireguard/db-dump
                     freegamesbot/db-dump vaultwarden/vaultwarden-backup
                     backup-check/k8up-replica
