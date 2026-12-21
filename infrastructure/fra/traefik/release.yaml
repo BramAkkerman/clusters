@@ -61,6 +61,20 @@ spec:
     # its node was replaced. The PDB keeps one up during a drain.
     deployment:
       replicas: 2
+      additionalVolumes:
+        - name: crowdsec-bouncer   # key for the CrowdSec bouncer plugin, synced by ../crowdsec/bouncer.yaml
+          secret:
+            secretName: crowdsec-bouncer-traefik
+            optional: true   # Traefik starts without it (fresh cluster, before ESO)
+    additionalVolumeMounts:
+      - name: crowdsec-bouncer
+        mountPath: /etc/crowdsec-bouncer
+        readOnly: true
+    experimental:
+      plugins:
+        crowdsec-bouncer:   # Middleware traefik/crowdsec, ../crowdsec/bouncer.yaml. Downloaded from GitHub at pod start; abortOnPluginFailure stays false, so Traefik still starts if that fails.
+          moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+          version: v1.8.5
     podDisruptionBudget:
       enabled: true
       maxUnavailable: 1

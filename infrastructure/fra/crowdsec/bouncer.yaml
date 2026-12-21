@@ -1,0 +1,66 @@
+# Traefik bouncer (plans.md CrowdSec step 5, 2026-12-21). One shared key,
+# from OpenBao `secret/crowdsec/bouncer-traefik` (field `key`):
+# - crowdsec ns: the LAPI registers bouncer "traefik" with it at startup
+#   (env BOUNCER_KEY_traefik in release.yaml).
+# - traefik ns: mounted into Traefik as a file for the plugin
+#   (../traefik/release.yaml). Both are `optional`, so a missing key never
+#   stops the LAPI or Traefik from starting.
+# Everything here lives in the crowdsec Kustomization, not traefik's: Traefik
+# must come up on a fresh cluster without ESO/OpenBao.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: crowdsec-bouncer-traefik
+  namespace: crowdsec
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: openbao}
+  target:
+    name: crowdsec-bouncer-traefik
+    creationPolicy: Owner
+  dataFrom:
+    - extract: {key: crowdsec/bouncer-traefik}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: crowdsec-bouncer-traefik
+  namespace: traefik
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: openbao}
+  target:
+    name: crowdsec-bouncer-traefik
+    creationPolicy: Owner
+  dataFrom:
+    - extract: {key: crowdsec/bouncer-traefik}
+---
+# Attached to the websecure entrypoint (../traefik/release.yaml), so every
+# HTTPS route; web only redirects to websecure. Name for references:
+# traefik-crowdsec@kubernetescrd.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: crowdsec
+  namespace: traefik
+spec:
+  plugin:
+    crowdsec-bouncer:
+      enabled: true
+      crowdsecMode: stream          # bans cached in Traefik, synced every 60s; the LAPI isn't asked per request
+      crowdsecLapiScheme: http
+      crowdsecLapiHost: crowdsec-crowdsec-service.crowdsec.svc.cluster.local:8080
+      crowdsecLapiKeyFile: /etc/crowdsec-bouncer/key
+      updateIntervalSeconds: 60
+      updateMaxFailure: -1          # default 0 blocks ALL traffic when the LAPI is unreachable; -1 = keep serving with the last ban list
+      streamStartupBlock: false     # don't hold Traefik's startup on CrowdSec (cluster rebuild, LAPI down)
+      # Client IP: Traefik's RemoteAddr is the real visitor (PROXY protocol on
+      # the TCP LB). X-Forwarded-For is only used from these peers; nothing
+      # sits in front of Traefik, so none.
+      forwardedHeadersTrustedIPs:
+        - 127.0.0.1/32
+      clientTrustedIPs:             # never blocked, same as the CrowdSec allowlist
+        - 10.250.0.0/16
+        - 100.96.0.0/11
+        - 81.24.14.145
+        - 81.24.6.55

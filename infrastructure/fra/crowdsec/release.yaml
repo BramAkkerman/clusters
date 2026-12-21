@@ -45,6 +45,13 @@ spec:
       metrics:
         enabled: false   # no Prometheus in this cluster
     lapi:
+      env:
+        - name: BOUNCER_KEY_traefik   # registers bouncer "traefik" with this key at startup, see bouncer.yaml
+          valueFrom:
+            secretKeyRef:
+              name: crowdsec-bouncer-traefik
+              key: key
+              optional: true
       resources:
         requests: {cpu: 50m, memory: 150Mi}
         limits: {memory: 500Mi}
@@ -85,3 +92,14 @@ spec:
                 - 81.24.14.145     # fra node egress (Uptime Kuma, apps calling themselves)
                 - 81.24.6.55       # zitadel-vm
                 - 86.94.73.126     # home (2026-12-04)
+          own-apps-success.yaml: |
+            # Jellyseerr's web UI makes many API calls quickly; that tripped
+            # http-crawl-non_statics for normal use from work (Cyso IPs,
+            # 2026-12-18, all 200/304). Successful requests only: without a
+            # session its API answers 401, so scanners still count.
+            name: meneerak/own-apps-success
+            description: "Successful requests to own SPA apps aren't crawling"
+            whitelist:
+              reason: "successful request to an own app"
+              expression:
+                - evt.Meta.target_fqdn == "requests.meneerak.nl" && evt.Meta.http_status matches "^[23][0-9][0-9]$"

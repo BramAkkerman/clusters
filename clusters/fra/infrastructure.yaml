@@ -149,6 +149,9 @@ metadata:
 spec:
   interval: 10m0s
   path: ./infrastructure/fra/crowdsec
+  dependsOn:
+    - name: traefik                   # Middleware CRD (bouncer.yaml)
+    - name: external-secrets-config   # ExternalSecrets + the openbao store
   prune: true
   wait: true
   timeout: 5m0s
