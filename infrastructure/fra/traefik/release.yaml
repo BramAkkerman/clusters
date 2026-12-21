@@ -127,6 +127,9 @@ spec:
       websecure:
         proxyProtocol:
           trustedIPs: *lb_sources
+        http:
+          middlewares:
+            - traefik-crowdsec@kubernetescrd   # CrowdSec bouncer on every HTTPS route, ../crowdsec/bouncer.yaml (fail-open)
       gitssh:
         port: 2222
         expose:
