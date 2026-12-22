@@ -36,11 +36,23 @@ cluster lives in git, and without the wildcard only real hostnames resolve.
 ## Adding a hostname
 
 An Ingress (or Service annotation
-`external-dns.alpha.kubernetes.io/hostname`) is enough: the record appears
+`external-dns.kubernetes.io/hostname`) is enough: the record appears
 within a minute (`interval: 1m`). An IngressRoute on its own gets **no**
 record. Taking over an existing hand-made record without a gap: add its
 ownership TXT `a-<host>` = `heritage=external-dns,external-dns/owner=ak-cluster,external-dns/resource=<kind>/<namespace>/<name>`
 by hand (that's how `vpn` was adopted).
+
+**Annotation prefix is `external-dns.kubernetes.io/`**, not the older
+`external-dns.alpha.kubernetes.io/`: since v0.22 the `alpha` form is
+silently ignored (no `--enable-legacy-annotation-prefix` here). Found
+2026-12-22: Traefik's `vpn` hostname and cividle's opt-out used it, so
+`vpn` wasn't really managed (it only survived because of upsert-only; under
+`policy: sync` it would have been deleted).
+
+**Keeping an Ingress out of DNS**: annotation
+`external-dns.kubernetes.io/controller: none` (any value other than
+`dns-controller`). With upsert-only, delete its existing A and `a-<host>`
+TXT by hand afterwards.
 
 ## Rollout
 

@@ -119,7 +119,9 @@ spec:
         # external-dns keeps vpn.meneerak.nl (the WireGuard endpoint, wg-easy's
         # INIT_HOST) pointing at this LB, ../external-dns/README.md. The bare
         # domain stays by hand: its SPF TXT record shares the name.
-        external-dns.alpha.kubernetes.io/hostname: vpn.meneerak.nl
+        # Prefix without "alpha": external-dns >= v0.22 ignores the old one
+        # (it did until 2026-12-22, so vpn only survived thanks to upsert-only).
+        external-dns.kubernetes.io/hostname: vpn.meneerak.nl
     ports:
       # From trusted sources the PROXY header is optional, so in-cluster
       # clients and LB health checks keep working without one. After

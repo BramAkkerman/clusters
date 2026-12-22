@@ -24,7 +24,7 @@ spec:
       remediateLastFailure: true
   targetNamespace: external-dns
   values:
-    sources: [ingress, service]   # Services only with an external-dns.alpha.kubernetes.io/hostname annotation
+    sources: [ingress, service]   # Services only with an external-dns.kubernetes.io/hostname annotation (NOT the pre-v0.22 "alpha" prefix: ignored)
     domainFilters: [meneerak.nl]
     policy: upsert-only   # creates and updates, never deletes; "sync" once it has behaved for a few weeks (README.md)
     registry: txt
