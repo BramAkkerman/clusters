@@ -10,7 +10,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 1h
-  timeout: 10m
+  timeout: 20m   # first install: Grafana runs its DB migrations on a fresh volume
   chart:
     spec:
       chart: kube-prometheus-stack
