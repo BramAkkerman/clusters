@@ -61,6 +61,10 @@ Left out on purpose:
 
 ## Alerts
 
+**Mails are off since 2026-12-22**: the root route goes to the `null`
+receiver (`external-secrets.yaml`); set it back to `email` to turn them on.
+Alerts still show in Grafana (Alerting) and Alertmanager.
+
 Alertmanager mails `warning` and `critical` alerts through Cyso's TES
 (formerly pidge; `ams.ingress.simplemailservice.eu:587`, STARTTLS, from
 `alerts@meneerak.nl`), grouped per
