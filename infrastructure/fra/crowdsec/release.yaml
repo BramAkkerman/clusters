@@ -93,13 +93,16 @@ spec:
                 - 81.24.6.55       # zitadel-vm
                 - 86.94.73.126     # home (2026-12-04)
           own-apps-success.yaml: |
-            # Jellyseerr's web UI makes many API calls quickly; that tripped
-            # http-crawl-non_statics for normal use from work (Cyso IPs,
-            # 2026-12-18, all 200/304). Successful requests only: without a
-            # session its API answers 401, so scanners still count.
+            # Our own web UIs load many extensionless modules and poll APIs;
+            # http-crawl-non_statics (40 GETs per IP, all hosts together)
+            # mistakes normal use for crawling. Jellyseerr on 2026-12-18;
+            # on 2026-12-22 Dawarich's map modules (/assets/controllers/...,
+            # 304s) + Homepage + wg-easy polling banned the work IP for 4h.
+            # Only successful GET/HEAD on our own hosts: scanners mostly get
+            # 401/403/404 and still count, and POSTs (logins) always count.
             name: meneerak/own-apps-success
-            description: "Successful requests to own SPA apps aren't crawling"
+            description: "Successful reads from own apps aren't crawling"
             whitelist:
-              reason: "successful request to an own app"
+              reason: "successful GET/HEAD to an own app"
               expression:
-                - evt.Meta.target_fqdn == "requests.meneerak.nl" && evt.Meta.http_status matches "^[23][0-9][0-9]$"
+                - (evt.Meta.target_fqdn == "meneerak.nl" || evt.Meta.target_fqdn endsWith ".meneerak.nl") && evt.Meta.http_verb in ["GET", "HEAD"] && evt.Meta.http_status matches "^[23][0-9][0-9]$"

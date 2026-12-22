@@ -21,6 +21,14 @@ Observe-only review (2026-12-15 to 12-21): 963 alerts, all scanners except
 Jellyseerr use from work (Cyso IPs) tripping `http-crawl-non_statics`; fixed
 with the `own-apps-success` whitelist in `release.yaml`.
 
+2026-12-22: the work IP (`93.94.224.189`, Cyso's egress towards Fuga; not
+the address websites outside Cyso see) was banned for 4h, so every site
+returned 403. Cause: Dawarich's map page loads dozens of extensionless JS
+modules (304s), which together with Homepage and wg-easy polling passed
+`http-crawl-non_statics` (40 GETs per IP over all hosts). The bouncer's
+403s then also triggered `http-probing`. `own-apps-success` now covers
+successful GET/HEAD on all `meneerak.nl` hosts; 4xx and POSTs still count.
+
 ## Looking at it
 
 ```sh
