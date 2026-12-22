@@ -108,3 +108,21 @@ kubectl -n monitoring get pods -o wide            # all on one node?
 kubectl -n monitoring port-forward svc/kps-prometheus 9090   # Status -> Targets: all up?
 kubectl -n monitoring logs deploy/alloy | tail    # pushing to Loki without errors?
 ```
+
+## Gotchas (first install, 2026-12-22)
+
+- **Grafana's first start takes minutes**: hundreds of database migrations
+  at ~0.5s each on the Cinder volume. The chart's liveness probe (60s +
+  10x10s) killed it midway and the install hit Helm's 10m timeout; Flux
+  then uninstalled, which deletes Grafana's volume, so the retry starts
+  from zero. Now: liveness `initialDelaySeconds: 900`, SQLite WAL on,
+  HelmRelease `timeout: 20m`.
+- **Uninstall hangs on finalizers**: Helm removes the operator before the
+  `Prometheus`/`Alertmanager` objects, whose `monitoring.coreos.com/status-cleanup`
+  finalizer only the operator removes. If an uninstall sits on "Running
+  'uninstall'" with those two objects marked for deletion:
+  ```sh
+  kubectl -n monitoring patch prometheus kps-prometheus --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]'
+  kubectl -n monitoring patch alertmanager kps-alertmanager --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]'
+  ```
+  The Prometheus volume survives (StatefulSet volume claim, not a chart object).
