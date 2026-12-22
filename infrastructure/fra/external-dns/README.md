@@ -1,7 +1,7 @@
 # external-dns (fra)
 
-**Status: prepared 2026-12-22, not deployed.** Not in
-`clusters/fra/infrastructure.yaml` yet; it needs the credential first (step 1).
+**Status: step 2 (2026-12-22): deployed next to the wildcard.** Was
+prepared first, credential (step 1) created by hand.
 
 Writes DNS records for `meneerak.nl` in Cyso Cloud DNS (OpenStack Designate,
 nameservers `anycast-eu.dns.fuga.cloud` / `unicast-eu.dns.fuga.cloud`)
