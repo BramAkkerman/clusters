@@ -195,8 +195,11 @@ spec:
                 topologyKey: kubernetes.io/hostname
       resources:
         # 200m, not 20m: CPU share under contention follows the request.
-        requests: {cpu: 200m, memory: 160Mi}
-        limits: {memory: 384Mi}
+        # Memory: Grafana 13 sits at ~300Mi RSS. At a 384Mi limit the page
+        # cache got squeezed out and it re-read its files at ~50MB/s
+        # (2026-12-22: slow UI, liveness kills). Keep headroom.
+        requests: {cpu: 200m, memory: 400Mi}
+        limits: {memory: 768Mi}
       sidecar:
         resources:
           requests: {cpu: 5m, memory: 48Mi}
