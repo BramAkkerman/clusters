@@ -173,6 +173,11 @@ spec:
         storageClassName: default
         size: 1Gi
       deploymentStrategy: {type: Recreate}
+      # First start runs ~hundreds of DB migrations at ~0.5s each on the
+      # Cinder volume (SQLite syncs per statement); the default liveness
+      # probe (60s + 10x10s) killed it midway. WAL (grafana.ini) speeds it up.
+      livenessProbe:
+        initialDelaySeconds: 900
       envFromSecret: grafana-oidc   # GF_AUTH_GENERIC_OAUTH_CLIENT_ID/_SECRET
       ingress:
         enabled: true
@@ -199,6 +204,8 @@ spec:
           check_for_updates: false
         users:
           allow_sign_up: false
+        database:
+          wal: true
         # Login only through Zitadel, and only with the "ops" role (the same
         # role and "my:zitadel:grants" claim as ops.meneerak.nl, see the apps
         # repo homepage/README.md). Anyone else is refused
