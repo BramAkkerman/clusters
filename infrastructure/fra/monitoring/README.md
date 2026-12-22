@@ -26,7 +26,7 @@ about 1.3 GiB:
 |---|---|---|
 | Prometheus (+ config reloader) | 512Mi | 1536Mi |
 | Loki | 256Mi | 768Mi |
-| Grafana + 2 sidecars | 160Mi + 2x48Mi | 384Mi |
+| Grafana + 2 sidecars (CPU 200m) | 160Mi + 2x48Mi | 384Mi |
 | Alloy | 128Mi | 384Mi |
 | operator, kube-state-metrics | 64Mi each | 192Mi |
 | Alertmanager | 48Mi | 128Mi |
@@ -35,7 +35,11 @@ about 1.3 GiB:
 All central pods carry `meneerak.nl/stack: observability` and *prefer* a
 node where pods with that label already run, so they gather on one node.
 Preferred, not required: if that node is full they go elsewhere rather than
-stay Pending. The three volumes (Prometheus, Loki, Grafana) are Cinder disks
+stay Pending. **Required: never the `worker-media` node** (node affinity on
+`worker.gardener.cloud/pool`). The first install landed there, and Grafana
+went 503 within the hour: active downloads keep that node's 2 vCPUs busy
+with kernel work (VPN encryption) plus hypervisor steal, and a 20m CPU
+request gets almost no share under contention. Grafana now requests 200m. The three volumes (Prometheus, Loki, Grafana) are Cinder disks
 in one zone, so after the first start the stack stays in that zone.
 
 Left out on purpose:

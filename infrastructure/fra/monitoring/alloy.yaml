@@ -42,6 +42,13 @@ spec:
       replicas: 1
       podLabels: {meneerak.nl/stack: observability}
       affinity:
+        # Never the worker-media node: downloads (VPN crypto in the kernel)
+        # saturate its CPU and starved Grafana into 503s (2026-12-22).
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: worker.gardener.cloud/pool, operator: NotIn, values: [worker-media]}
         podAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100

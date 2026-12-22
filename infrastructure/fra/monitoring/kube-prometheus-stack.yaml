@@ -63,6 +63,13 @@ spec:
     prometheusOperator:
       podLabels: {meneerak.nl/stack: observability}
       affinity:
+        # Never the worker-media node: downloads (VPN crypto in the kernel)
+        # saturate its CPU and starved Grafana into 503s (2026-12-22).
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: worker.gardener.cloud/pool, operator: NotIn, values: [worker-media]}
         podAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
@@ -90,6 +97,13 @@ spec:
         podMetadata:
           labels: {meneerak.nl/stack: observability}
         affinity:
+          # Never the worker-media node: downloads (VPN crypto in the kernel)
+          # saturate its CPU and starved Grafana into 503s (2026-12-22).
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - {key: worker.gardener.cloud/pool, operator: NotIn, values: [worker-media]}
           podAffinity:
             preferredDuringSchedulingIgnoredDuringExecution:
               - weight: 100
@@ -116,6 +130,13 @@ spec:
         podMetadata:
           labels: {meneerak.nl/stack: observability}
         affinity:
+          # Never the worker-media node: downloads (VPN crypto in the kernel)
+          # saturate its CPU and starved Grafana into 503s (2026-12-22).
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - {key: worker.gardener.cloud/pool, operator: NotIn, values: [worker-media]}
           podAffinity:
             preferredDuringSchedulingIgnoredDuringExecution:
               - weight: 100
@@ -131,6 +152,13 @@ spec:
     kube-state-metrics:
       podLabels: {meneerak.nl/stack: observability}
       affinity:
+        # Never the worker-media node: downloads (VPN crypto in the kernel)
+        # saturate its CPU and starved Grafana into 503s (2026-12-22).
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: worker.gardener.cloud/pool, operator: NotIn, values: [worker-media]}
         podAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
@@ -152,6 +180,13 @@ spec:
       fullnameOverride: kps-grafana   # subcharts don't inherit the top-level override
       podLabels: {meneerak.nl/stack: observability}
       affinity:
+        # Never the worker-media node: downloads (VPN crypto in the kernel)
+        # saturate its CPU and starved Grafana into 503s (2026-12-22).
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - {key: worker.gardener.cloud/pool, operator: NotIn, values: [worker-media]}
         podAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
@@ -159,7 +194,8 @@ spec:
                 labelSelector: {matchLabels: {meneerak.nl/stack: observability}}
                 topologyKey: kubernetes.io/hostname
       resources:
-        requests: {cpu: 20m, memory: 160Mi}
+        # 200m, not 20m: CPU share under contention follows the request.
+        requests: {cpu: 200m, memory: 160Mi}
         limits: {memory: 384Mi}
       sidecar:
         resources:
