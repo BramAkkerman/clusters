@@ -1,6 +1,7 @@
 # external-dns (fra)
 
-**Status: step 2 done (2026-12-22), step 3 next.** Was
+**Status: steps 2-3 done (2026-12-22).** Manages 19 Ingress hosts plus
+`vpn`; next: optionally drop the wildcard (step 4), later `policy: sync`. Was
 prepared first, credential (step 1) created by hand.
 
 Writes DNS records for `meneerak.nl` in Cyso Cloud DNS (OpenStack Designate,
