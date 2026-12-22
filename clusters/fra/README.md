@@ -114,8 +114,9 @@ ak-cluster"; Secret `flux-system/gitea-apps-auth`, made by hand with
 Moved 2026-12-11: **yopass** (stateless), **cividle**, **opencloud**,
 **dawarich**, **freegamesbot**, **filestash**, **vaultwarden**, **wireguard**, **technitium**, and on
 2026-12-15 **media** (Jellyfin, *arrs, qBittorrent), **jellyseerr**,
-**uptime-kuma**, **homepage**: everything has moved. DNS: these have no own A record any more, the wildcard
-`*.meneerak.nl` points at fra (`81.24.13.30`).
+**uptime-kuma**, **homepage**: everything has moved. DNS: at the move these had no own A record, the wildcard
+`*.meneerak.nl` pointed at fra (`81.24.13.30`). Since 2026-12-22 external-dns creates a record per
+Ingress host and the wildcard is gone (`infrastructure/fra/external-dns/README.md`).
 
 Procedure per stateful app (what worked):
 1. ams: `flux suspend ks <app>`, scale Deployments to 0. CNPG: `select
@@ -155,8 +156,8 @@ consumer is the 03:00 job) and Flux's health check waits on it: run
 `kubectl create job --from=cronjob/vaultwarden-backup ...` once. backup-check runs in fra since 2026-12-15
 (`infrastructure/fra/backup-check`), covering all of the above.
 
-WireGuard: the web UI moved to `wg.meneerak.nl` (wildcard -> TCP LB);
-`vpn.meneerak.nl` has its own A record to the UDP LB `81.24.14.127`, so
+WireGuard: the web UI moved to `wg.meneerak.nl` (TCP LB; record by external-dns since 2026-12-22);
+`vpn.meneerak.nl` has its own A record to the UDP LB `81.24.14.127` (external-dns since 2026-12-22), so
 client configs (`Endpoint = vpn.meneerak.nl:51820`) didn't change.
 wg-easy's DB was byte-identical after the restore (sha256). Technitium
 follows wg-easy's node (podAffinity) and keeps ClusterIP `100.64.0.53`

@@ -1,8 +1,9 @@
 # external-dns (fra)
 
-**Status: steps 2-3 done (2026-12-22).** Manages 19 Ingress hosts plus
-`vpn`; next: optionally drop the wildcard (step 4), later `policy: sync`. Was
-prepared first, credential (step 1) created by hand.
+**Status: steps 1-4 done (2026-12-22), step 5 (`policy: sync`) left open
+on purpose.** Records for every Ingress host plus `vpn`; no wildcard any
+more, so **a hostname without an Ingress (or a hostname annotation on a
+Service) doesn't resolve**.
 
 Writes DNS records for `meneerak.nl` in Cyso Cloud DNS (OpenStack Designate,
 nameservers `anycast-eu.dns.fuga.cloud` / `unicast-eu.dns.fuga.cloud`)
@@ -23,14 +24,23 @@ back in. Technitium stays the VPN resolver only.
   else for mail.
 - Stays by hand: the bare domain `meneerak.nl` (shares its name with the
   SPF TXT), `auth` (zitadel-vm, not in the cluster), MX/SPF/DKIM for mail.
-  The wildcard `*.meneerak.nl` until step 4.
+- The zone lives in **ams2** (Keystone `core.fuga.cloud`), the credential is
+  OpenBao `external-dns/openstack-ams`. A credential made in fra logs in
+  but sees 0 zones.
 
-Honest value: the Traefik LB IPs are pinned (`loadBalancerIP` +
-`keep-floatingip` in `../traefik/release.yaml`), so a rebuild that keeps the
-floating IPs doesn't need DNS changes anyway. What this adds: the records
-follow the cluster if those IPs ever change (new project, IPs released),
-DNS for the cluster lives in git, and the wildcard can go (step 4), so only
-real hostnames resolve.
+Why, given the Traefik LB IPs are pinned (`loadBalancerIP` +
+`keep-floatingip` in `../traefik/release.yaml`): the records follow the
+cluster if those IPs ever change (new project, IPs released), DNS for the
+cluster lives in git, and without the wildcard only real hostnames resolve.
+
+## Adding a hostname
+
+An Ingress (or Service annotation
+`external-dns.alpha.kubernetes.io/hostname`) is enough: the record appears
+within a minute (`interval: 1m`). An IngressRoute on its own gets **no**
+record. Taking over an existing hand-made record without a gap: add its
+ownership TXT `a-<host>` = `heritage=external-dns,external-dns/owner=ak-cluster,external-dns/resource=<kind>/<namespace>/<name>`
+by hand (that's how `vpn` was adopted).
 
 ## Rollout
 
@@ -67,14 +77,14 @@ real hostnames resolve.
    - The bare domain `meneerak.nl` stays by hand: the SPF TXT record shares
      its name, and external-dns' ownership TXT must never touch that. The
      IP is pinned, so there's little to gain.
-4. **Drop the wildcard** (optional): delete `*.meneerak.nl` in the
-   dashboard. From then on only hosts with an Ingress resolve; a new app
-   gets its record within a minute of its Ingress. Watch out: anything
-   reached by a hostname without an Ingress (IngressRoutes, the git SSH
-   port on `git.meneerak.nl` is fine since that host has an Ingress) stops
-   resolving - check `kubectl get ingressroute -A` first.
-5. After a few weeks without surprises: `policy: sync`, so removing an
-   Ingress also removes its record.
+4. **Drop the wildcard**: done 2026-12-22, `*.meneerak.nl` deleted by hand.
+   Checked right after: every hostname in the `apps`/`clusters` repos and
+   all 17 Uptime Kuma monitor hostnames still resolve. The Gitea SSH
+   (`IngressRouteTCP`, on `git`) and WireGuard (`IngressRouteUDP`, on `vpn`)
+   routes ride on hosts that have records.
+5. **Open on purpose**: after a few weeks without surprises, `policy: sync`,
+   so removing an Ingress also removes its record. Until then a removed
+   app's record stays; delete it (and its `a-<host>` TXT) by hand.
 
 ## Debugging
 
