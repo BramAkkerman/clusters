@@ -33,10 +33,11 @@ real hostnames resolve.
 ## Rollout
 
 1. **Credential** (by hand, Cyso dashboard): an application credential in
-   the project that holds the `meneerak.nl` zone, role `member`. If the
-   dashboard offers access rules, limit it to the `dns` service. Check which
-   region the zone is in (dashboard > DNS) and fix `region_name` in
-   `external-secret.yaml` if it isn't `fra`. Then:
+   **ams2**, the region that holds the `meneerak.nl` zone, role `member`. If
+   the dashboard offers access rules, limit it to the `dns` service. fra and
+   ams2 have separate Keystones: a credential made in fra logs in fine but
+   sees 0 zones (2026-12-22), and ams2's Keystone (`core.fuga.cloud`)
+   doesn't know it. Then:
 
    ```sh
    bao kv put -mount=secret external-dns/openstack app_credential_id=<id> app_credential_secret=-   # paste the secret, Ctrl-D
