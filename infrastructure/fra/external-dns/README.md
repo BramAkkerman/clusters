@@ -40,7 +40,7 @@ real hostnames resolve.
    doesn't know it. Then:
 
    ```sh
-   bao kv put -mount=secret external-dns/openstack app_credential_id=<id> app_credential_secret=-   # paste the secret, Ctrl-D
+   bao kv put -mount=secret external-dns/openstack-ams app_credential_id=<id> app_credential_secret=-   # paste the secret, Ctrl-D
    ```
 
 2. **Deploy, coexisting with the wildcard**: add a Kustomization
