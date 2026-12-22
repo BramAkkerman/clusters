@@ -32,14 +32,14 @@ successful GET/HEAD on all `meneerak.nl` hosts; 4xx and POSTs still count.
 ## Looking at it
 
 ```sh
-c() { kubectl --context ak-fra-oidc -n crowdsec exec deploy/crowdsec-lapi -- cscli "$@"; }
+c() { kubectl --context ak-fra-oidc -n crowdsec exec deploy/crowdsec-crowdsec-lapi -- cscli "$@"; }
 c alerts list                 # what would have been banned, and why
 c alerts inspect <id> -d      # the log lines behind an alert
 c decisions list              # current (unenforced) bans
 c metrics                     # per-source: lines read / parsed / unparsed
 ```
 
-`metrics` on an agent (`kubectl -n crowdsec exec ds/crowdsec-agent -- cscli
+`metrics` on an agent (`kubectl -n crowdsec exec ds/crowdsec-crowdsec-agent -- cscli
 metrics`, on the node where Traefik runs) shows whether Traefik's lines
 parse; "unparsed" climbing means the log format and parser disagree.
 
@@ -53,7 +53,7 @@ decisions by hand. `c bouncers list` shows whether Traefik checks in.
 Never through Traefik, so it works while you're blocked:
 
 ```sh
-kubectl --context ak-fra-oidc -n crowdsec exec deploy/crowdsec-lapi -- cscli decisions delete --ip <your IP>
+kubectl --context ak-fra-oidc -n crowdsec exec deploy/crowdsec-crowdsec-lapi -- cscli decisions delete --ip <your IP>
 ```
 
 ## Notes
