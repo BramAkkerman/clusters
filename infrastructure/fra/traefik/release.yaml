@@ -35,7 +35,8 @@ spec:
   #  2. PROXY protocol switched on at the LB (annotationsTCP), so Traefik
   #     sees real client IPs (ams: only accepted, never sent).
   #  3. Floating IPs reserved up front in the fra project (2026-12-09):
-  #     web 81.24.13.30, vpn 81.24.14.127 (DNS name wg.meneerak.nl).
+  #     web 81.24.13.30, vpn 81.24.14.127 (DNS name vpn.meneerak.nl;
+  #     wg.meneerak.nl is wg-easy's web UI on the web LB).
   # Pinned per Service here rather than in service.spec, because the chart
   # applies service.spec to every Service it renders.
   postRenderers:
@@ -114,6 +115,11 @@ spec:
         # The LB prepends a PROXY header with the visitor's real address;
         # Traefik accepts it from the node/pod networks (trustedIPs below).
         loadbalancer.openstack.org/proxy-protocol: "true"
+      annotationsUDP:
+        # external-dns keeps vpn.meneerak.nl (the WireGuard endpoint, wg-easy's
+        # INIT_HOST) pointing at this LB, ../external-dns/README.md. The bare
+        # domain stays by hand: its SPF TXT record shares the name.
+        external-dns.alpha.kubernetes.io/hostname: vpn.meneerak.nl
     ports:
       # From trusted sources the PROXY header is optional, so in-cluster
       # clients and LB health checks keep working without one. After
