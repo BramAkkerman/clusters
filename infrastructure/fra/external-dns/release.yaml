@@ -1,0 +1,53 @@
+# external-dns: DNS records in Cyso Cloud DNS (OpenStack Designate) from the
+# cluster's Ingresses and annotated Services. See README.md.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-dns
+  namespace: flux-system
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: external-dns
+      version: "1.24.x"
+      sourceRef:
+        kind: HelmRepository
+        name: external-dns
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  targetNamespace: external-dns
+  values:
+    sources: [ingress, service]   # Services only with an external-dns.alpha.kubernetes.io/hostname annotation
+    domainFilters: [meneerak.nl]
+    policy: upsert-only   # creates and updates, never deletes; "sync" once it has behaved for a few weeks (README.md)
+    registry: txt
+    txtOwnerId: ak-cluster   # ownership TXT records: it only ever changes records it created itself
+    managedRecordTypes: [A, CNAME]   # never MX/TXT/SPF - mail records stay by hand
+    interval: 1m
+    resources:
+      requests: {cpu: 10m, memory: 50Mi}
+      limits: {memory: 128Mi}
+    provider:
+      name: webhook
+      webhook:
+        image:
+          repository: ghcr.io/inovex/external-dns-openstack-webhook
+          tag: v2.7.1
+        extraVolumeMounts:
+          - name: openstack-clouds
+            mountPath: /etc/openstack/
+            readOnly: true
+        resources:
+          requests: {cpu: 10m, memory: 30Mi}
+          limits: {memory: 128Mi}
+    extraVolumes:
+      - name: openstack-clouds
+        secret:
+          secretName: openstack-clouds   # external-secret.yaml
