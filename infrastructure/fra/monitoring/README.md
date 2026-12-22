@@ -57,8 +57,9 @@ Left out on purpose:
 
 ## Alerts
 
-Alertmanager mails `warning` and `critical` alerts through Cyso's pidge
-relay (`send.pidge.cyso.cloud:587`, from `alerts@meneerak.nl`), grouped per
+Alertmanager mails `warning` and `critical` alerts through Cyso's TES
+(formerly pidge; `ams.ingress.simplemailservice.eu:587`, STARTTLS, from
+`alerts@meneerak.nl`), grouped per
 alert and namespace, repeated every 12h while firing, plus a "resolved"
 mail. `info` alerts (e.g. CPUThrottlingHigh), `Watchdog` and
 `InfoInhibitor` go nowhere. The config is rendered by the
@@ -86,7 +87,7 @@ rolls back after its retries.
    ```sh
    pbpaste | bao kv put -mount=secret monitoring/grafana-oidc client_id=<client id> client_secret=-
    ```
-2. **SMTP for Alertmanager**: its own pidge SMTP credential (not Zitadel's
+2. **SMTP for Alertmanager**: its own TES SMTP credential (not Zitadel's
    or Vaultwarden's). With the password on the clipboard:
    ```sh
    pbpaste | bao kv put -mount=secret monitoring/alertmanager-smtp username=<pidge user> to=<your address> password=-
