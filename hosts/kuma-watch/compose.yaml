@@ -1,0 +1,13 @@
+# Second, minimal Uptime Kuma that watches the primary one on the fra
+# cluster (status.meneerak.nl). See README.md.
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.3   # same version as apps/uptime-kuma
+    restart: unless-stopped
+    # Only on localhost: the UI is reached through an SSH tunnel, the VM
+    # opens nothing but SSH. (Docker bypasses ufw for published ports, so
+    # a 0.0.0.0 binding would be public despite the firewall.)
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - ./data:/app/data

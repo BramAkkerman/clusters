@@ -1,0 +1,29 @@
+#cloud-config
+# User data for the kuma-watch VM (Ubuntu 24.04, Cyso Cloud ams2).
+# Paste into the "Customization script" when creating the instance.
+# It installs Docker and the firewall only; compose.yaml and the push
+# script are copied afterwards (README.md), so they stay one copy in git.
+package_update: true
+package_upgrade: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - ufw
+  - unattended-upgrades
+write_files:
+  - path: /etc/docker/daemon.json
+    content: |
+      {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}}
+  # Security updates are on by default on Ubuntu; this adds the reboot
+  # (kernel updates) at a quiet hour. Kuma comes back via restart policy.
+  - path: /etc/apt/apt.conf.d/52kuma-watch-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+runcmd:
+  - ufw default deny incoming
+  - ufw allow OpenSSH
+  - ufw --force enable
+  - systemctl enable --now docker
+  - systemctl restart docker
+  - install -d -m 750 /opt/kuma-watch
