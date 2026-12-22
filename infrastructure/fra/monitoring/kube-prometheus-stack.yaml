@@ -1,0 +1,224 @@
+# Prometheus + Alertmanager + Grafana + kube-state-metrics + node-exporter.
+# See README.md. Sized to fit next to the apps: every central pod carries
+# the label meneerak.nl/stack=observability and prefers a node where pods
+# with that label already run, so the stack ends up together on one node
+# (node-exporter is a DaemonSet and runs everywhere).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 10m
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: "96.9.x"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  # Retry a failed upgrade 3 times; if the last one fails too, roll back to
+  # the last working release (Kubernetes objects only, never volume data).
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+      remediateLastFailure: true
+  targetNamespace: monitoring
+  releaseName: kube-prometheus-stack
+  values:
+    fullnameOverride: kps   # short object names (kps-prometheus, kps-grafana, ...)
+
+    # Gardener runs etcd, the API server, scheduler and controller-manager in
+    # the seed, out of reach; Gardener monitors those itself. Scraping the API
+    # server through the proxy works but adds tens of thousands of series for
+    # nothing we act on. Off, and with them their rules and "...Down" alerts.
+    kubeApiServer: {enabled: false}
+    kubeControllerManager: {enabled: false}
+    kubeScheduler: {enabled: false}
+    kubeEtcd: {enabled: false}
+    kubeProxy: {enabled: false}
+    windowsMonitoring: {enabled: false}
+
+    defaultRules:
+      rules:
+        kubeApiserverAvailability: false
+        kubeApiserverBurnrate: false
+        kubeApiserverHistogram: false
+        kubeApiserverSlos: false
+        windows: false
+      disabled:
+        KubeAPIDown: true            # API server isn't scraped (above)
+        # Requests vs "all nodes minus one": the autoscaler adds a node when
+        # pods don't fit, so this would just be permanently on.
+        KubeMemoryOvercommit: true
+        KubeCPUOvercommit: true
+
+    prometheusOperator:
+      podLabels: {meneerak.nl/stack: observability}
+      affinity:
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector: {matchLabels: {meneerak.nl/stack: observability}}
+                topologyKey: kubernetes.io/hostname
+      resources:
+        requests: {cpu: 20m, memory: 64Mi}
+        limits: {memory: 192Mi}
+
+    prometheus:
+      prometheusSpec:
+        scrapeInterval: 60s         # half the chart default: fewer samples, less RAM; fine for trends
+        evaluationInterval: 60s
+        retention: 15d
+        retentionSize: 8GB          # of the 10Gi volume; oldest data goes first
+        walCompression: true
+        # Pick up ServiceMonitors/PodMonitors/rules from any namespace and
+        # release, not only ones labelled for this Helm release.
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        scrapeConfigSelectorNilUsesHelmValues: false
+        podMetadata:
+          labels: {meneerak.nl/stack: observability}
+        affinity:
+          podAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  labelSelector: {matchLabels: {meneerak.nl/stack: observability}}
+                  topologyKey: kubernetes.io/hostname
+        resources:
+          requests: {cpu: 100m, memory: 512Mi}
+          limits: {memory: 1536Mi}
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              storageClassName: default
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests: {storage: 10Gi}
+
+    alertmanager:
+      alertmanagerSpec:
+        # Config comes from the alertmanager-config Secret (ExternalSecret,
+        # external-secrets.yaml), so SMTP login and recipient stay out of git.
+        useExistingSecret: true
+        configSecret: alertmanager-config
+        podMetadata:
+          labels: {meneerak.nl/stack: observability}
+        affinity:
+          podAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  labelSelector: {matchLabels: {meneerak.nl/stack: observability}}
+                  topologyKey: kubernetes.io/hostname
+        resources:
+          requests: {cpu: 10m, memory: 48Mi}
+          limits: {memory: 128Mi}
+        # No volume: silences and notification state are lost on restart,
+        # which at worst means one repeated mail.
+
+    kube-state-metrics:
+      podLabels: {meneerak.nl/stack: observability}
+      affinity:
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector: {matchLabels: {meneerak.nl/stack: observability}}
+                topologyKey: kubernetes.io/hostname
+      resources:
+        requests: {cpu: 10m, memory: 64Mi}
+        limits: {memory: 192Mi}
+
+    # Gardener already runs a node-exporter (port 16909), but without the
+    # network collectors; this one listens on 9100 and feeds the dashboards.
+    prometheus-node-exporter:
+      resources:
+        requests: {cpu: 10m, memory: 32Mi}
+        limits: {memory: 64Mi}
+
+    grafana:
+      fullnameOverride: kps-grafana   # subcharts don't inherit the top-level override
+      podLabels: {meneerak.nl/stack: observability}
+      affinity:
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector: {matchLabels: {meneerak.nl/stack: observability}}
+                topologyKey: kubernetes.io/hostname
+      resources:
+        requests: {cpu: 20m, memory: 160Mi}
+        limits: {memory: 384Mi}
+      sidecar:
+        resources:
+          requests: {cpu: 5m, memory: 48Mi}
+          limits: {memory: 128Mi}
+      # Small volume for the SQLite DB (users, hand-made dashboards).
+      # Provisioned dashboards come from ConfigMaps and need no volume.
+      # RWO volume, so Recreate instead of a rolling update.
+      persistence:
+        enabled: true
+        storageClassName: default
+        size: 1Gi
+      deploymentStrategy: {type: Recreate}
+      envFromSecret: grafana-oidc   # GF_AUTH_GENERIC_OAUTH_CLIENT_ID/_SECRET
+      ingress:
+        enabled: true
+        ingressClassName: traefik-traefik
+        annotations:
+          cert-manager.io/cluster-issuer: letsencrypt-prod
+        hosts: [grafana.meneerak.nl]
+        tls:
+          - secretName: grafana-tls
+            hosts: [grafana.meneerak.nl]
+      additionalDataSources:
+        - name: Loki
+          type: loki
+          uid: loki
+          url: http://loki.monitoring.svc:3100
+          access: proxy
+          jsonData:
+            maxLines: 1000
+      grafana.ini:
+        server:
+          root_url: https://grafana.meneerak.nl
+        analytics:
+          reporting_enabled: false
+          check_for_updates: false
+        users:
+          allow_sign_up: false
+        # Login only through Zitadel, and only with the "ops" role (the same
+        # role and "my:zitadel:grants" claim as ops.meneerak.nl, see the apps
+        # repo homepage/README.md). Anyone else is refused
+        # (role_attribute_strict). Break-glass: README.md.
+        auth:
+          disable_login_form: true
+        auth.generic_oauth:
+          enabled: true
+          name: Zitadel
+          allow_sign_up: true
+          auto_login: true
+          scopes: openid profile email
+          auth_url: https://auth.meneerak.nl/oauth/v2/authorize
+          token_url: https://auth.meneerak.nl/oauth/v2/token
+          api_url: https://auth.meneerak.nl/oidc/v1/userinfo
+          use_pkce: true
+          login_attribute_path: preferred_username
+          email_attribute_path: email
+          name_attribute_path: name
+          role_attribute_path: >-
+            length("my:zitadel:grants"[?ends_with(@, ':ops')]) > `0` && 'Admin'
+          role_attribute_strict: true
+          allow_assign_grafana_admin: false

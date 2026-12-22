@@ -175,3 +175,22 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: monitoring
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./infrastructure/fra/monitoring
+  dependsOn:
+    - name: traefik                   # IngressClass for Grafana
+    - name: cert-manager-config       # letsencrypt-prod ClusterIssuer
+    - name: external-secrets-config   # ExternalSecrets + the openbao store
+  prune: true
+  wait: true
+  timeout: 15m0s                      # first install pulls images and binds three volumes
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

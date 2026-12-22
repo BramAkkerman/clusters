@@ -1,0 +1,110 @@
+# Monitoring (fra): Prometheus, Grafana, Loki
+
+Metrics, logs and alert mails for the fra cluster, next to Uptime Kuma
+(which stays the up/down and backup check, `apps` repo `uptime-kuma/`).
+Plan: personal repo `plans.md`, "Monitoring / observability".
+
+| Part | Release | What |
+|---|---|---|
+| Prometheus, Alertmanager, Grafana, kube-state-metrics, node-exporter, operator | `kube-prometheus-stack.yaml` | metrics 15 days (max 8 GB of a 10Gi volume), scraped every 60s; the chart's alert rules and dashboards |
+| Loki | `loki.yaml` | logs 14 days, single binary, 10Gi volume (filesystem, no object store) |
+| Alloy | `alloy.yaml` | sends all pod logs and Kubernetes events to Loki (one pod, reads via the API) |
+
+Grafana: **https://grafana.meneerak.nl**, login through Zitadel with the
+`ops` role only (same role as ops.meneerak.nl). Loki is a Grafana data
+source: Explore -> Loki, e.g. `{namespace="media"} |= "error"` or
+`{job="kubernetes-events"} |= "OOMKilling"`.
+
+## Sizing: one node
+
+Memory **requests** (what the scheduler and the autoscaler count, not what
+Homepage shows as free) were 66-71% per node before this; the apps leave
+roughly 1.8-2.2 GiB unrequested per node. The central pods together request
+about 1.3 GiB:
+
+| Pod | Request | Limit |
+|---|---|---|
+| Prometheus (+ config reloader) | 512Mi | 1536Mi |
+| Loki | 256Mi | 768Mi |
+| Grafana + 2 sidecars | 160Mi + 2x48Mi | 384Mi |
+| Alloy | 128Mi | 384Mi |
+| operator, kube-state-metrics | 64Mi each | 192Mi |
+| Alertmanager | 48Mi | 128Mi |
+| node-exporter (DaemonSet, every node) | 32Mi | 64Mi |
+
+All central pods carry `meneerak.nl/stack: observability` and *prefer* a
+node where pods with that label already run, so they gather on one node.
+Preferred, not required: if that node is full they go elsewhere rather than
+stay Pending. The three volumes (Prometheus, Loki, Grafana) are Cinder disks
+in one zone, so after the first start the stack stays in that zone.
+
+Left out on purpose:
+
+- **API server, etcd, scheduler, controller-manager, kube-proxy**: Gardener
+  runs the control plane in the seed and monitors it; scraping the API
+  server would add tens of thousands of series. Their rules and `...Down`
+  alerts are off too (`defaultRules`).
+- **KubeMemoryOvercommit / KubeCPUOvercommit**: would be on permanently;
+  the autoscaler adds a node when pods don't fit.
+- **Loki caches (memcached), gateway, canary**: the chart's chunks cache
+  alone requests 8Gi.
+- **Gardener's own node-exporter** (port 16909) isn't reused: it has no
+  network metrics.
+- **No backup**: metrics and logs are disposable. Grafana's volume only
+  holds users and hand-made dashboards; dashboards worth keeping go into
+  git as a ConfigMap with label `grafana_dashboard: "1"` (the sidecar loads
+  them).
+
+## Alerts
+
+Alertmanager mails `warning` and `critical` alerts through Cyso's pidge
+relay (`send.pidge.cyso.cloud:587`, from `alerts@meneerak.nl`), grouped per
+alert and namespace, repeated every 12h while firing, plus a "resolved"
+mail. `info` alerts (e.g. CPUThrottlingHigh), `Watchdog` and
+`InfoInhibitor` go nowhere. The config is rendered by the
+`alertmanager-config` ExternalSecret (`external-secrets.yaml`), not by the
+chart, so login and recipient stay out of git.
+
+A noisy alert: turn it off in `defaultRules.disabled` (by alert name) with a
+comment why, or fix what it points at. Silence for a while: Alertmanager UI
+via `kubectl -n monitoring port-forward svc/kps-alertmanager 9093`.
+
+## Secrets (by hand, before the first deploy)
+
+Both in OpenBao, mount `secret` (`bao-pf` + `bao-login` first). Without them
+the ExternalSecrets stay unready, Grafana doesn't start, and the HelmRelease
+rolls back after its retries.
+
+1. **Grafana OIDC client**: in Zitadel, in the **same project as the
+   `homepage-ops` app** (that project has the `ops` role, role assertion on,
+   and the flow that fills `my:zitadel:grants`; apps repo
+   `homepage/README.md`), create a Web application, code flow with PKCE,
+   auth method Basic, redirect URI
+   `https://grafana.meneerak.nl/login/generic_oauth`, post-logout
+   `https://grafana.meneerak.nl/login`. Then, with the client secret on the
+   clipboard:
+   ```sh
+   pbpaste | bao kv put -mount=secret monitoring/grafana-oidc client_id=<client id> client_secret=-
+   ```
+2. **SMTP for Alertmanager**: its own pidge SMTP credential (not Zitadel's
+   or Vaultwarden's). With the password on the clipboard:
+   ```sh
+   pbpaste | bao kv put -mount=secret monitoring/alertmanager-smtp username=<pidge user> to=<your address> password=-
+   ```
+
+## Break-glass (Zitadel down)
+
+The login form is off, but basic auth on the API still works with the admin
+account the chart generated (Secret `kps-grafana`, keys `admin-user`,
+`admin-password`). To get the UI back temporarily, set
+`grafana.ini.auth.disable_login_form: false` in git, or port-forward
+(`kubectl -n monitoring port-forward svc/kps-grafana 3000:80`) and use the
+API.
+
+## Checking it
+
+```sh
+kubectl -n monitoring get pods -o wide            # all on one node?
+kubectl -n monitoring port-forward svc/kps-prometheus 9090   # Status -> Targets: all up?
+kubectl -n monitoring logs deploy/alloy | tail    # pushing to Loki without errors?
+```
