@@ -58,7 +58,7 @@ spec:
         DefaultInstance:
           SMTPConfiguration:
             SMTP:
-              Host: send.pidge.cyso.cloud:587
+              Host: ams.ingress.simplemailservice.eu:587   # Cyso TES (formerly pidge). Only used when an instance is created; the live setting is in the console (Default settings -> SMTP provider)
               User: braml+513b98df@pidge
             TLS: true
             From: noreply@meneerak.nl
