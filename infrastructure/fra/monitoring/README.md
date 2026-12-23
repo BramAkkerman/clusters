@@ -76,12 +76,20 @@ mail. `info` alerts (e.g. CPUThrottlingHigh), `Watchdog` and
 chart, so login and recipient stay out of git.
 
 Own rules: `additionalPrometheusRulesMap` in `kube-prometheus-stack.yaml`:
-`ContainerOOMKilled` (any OOM kill, 10 min window) and
-`FluxResourceNotReady` (a Flux object not Ready for 30 min).
-Now only NodeSystemSaturation, split in two: the upstream threshold (load
-per CPU > 2 for 15 min) on every node except worker-media, and > 4 for 1 h
-on worker-media (`NodeSystemSaturationMedia`), where downloads keep the
-load high. The upstream rule is in `defaultRules.disabled`.
+
+- `meneerak-node`: NodeSystemSaturation split in two: the upstream
+  threshold (load per CPU > 2 for 15 min) on every node except
+  worker-media, and > 4 for 1 h on worker-media
+  (`NodeSystemSaturationMedia`), where downloads keep the load high. The
+  upstream rule is in `defaultRules.disabled`.
+- `meneerak-apps`: `ContainerOOMKilled` (any OOM kill, 10 min window),
+  `FluxResourceNotReady` (a Flux object not Ready for 30 min).
+- `meneerak-services` (2026-12-23): `TraefikHigh5xxRate` (> 10% 5xx and
+  > ~1/min for one backend, 10 min), `TLSCertificateExpiringSoon` (< 14
+  days), `PostgresDown` (critical), `PostgresConnectionsNearLimit` (> 80%),
+  `PostgresWALArchivingStuck` (> 10 WAL files waiting 30 min),
+  `CrowdSecNotReadingLogs`, `CrowdSecBouncerSilent`. Apps going down is
+  left to Kuma.
 
 A noisy alert: turn it off in `defaultRules.disabled` (by alert name) with a
 comment why, or fix what it points at. Silence for a while: Alertmanager UI
@@ -155,8 +163,34 @@ kubectl -n monitoring logs deploy/alloy | tail    # pushing to Loki without erro
 | Flux controllers | `flux-podmonitor.yaml` |
 | Flux object status | kube-state-metrics `customResourceState` -> `gotk_resource_info` |
 
-No dashboards for these yet (Grafana's Explore works). On a rebuild from
-scratch the Traefik and CrowdSec charts may skip their ServiceMonitor when
-the CRD doesn't exist yet (installed before this stack): reconcile those
-HelmReleases once more afterwards.
+On a rebuild from scratch the Traefik and CrowdSec charts may skip their
+ServiceMonitor when the CRD doesn't exist yet (installed before this
+stack), and the CNPG operator's install fails on its PodMonitor until it
+exists: reconcile those HelmReleases once more afterwards.
 
+## Dashboards
+
+Besides the chart's Kubernetes/node dashboards. All provisioned, so not
+editable in the UI (save a copy, or change the JSON in git).
+
+| Dashboard | From |
+|---|---|
+| Traefik Official Kubernetes Dashboard | `dashboards/traefik.json`, traefik repo `contrib/grafana/traefik-kubernetes.json` |
+| Flux Cluster Stats, Flux Control Plane | `dashboards/flux-*.json`, fluxcd `flux2-monitoring-example` |
+| CrowdSec Overview, CrowdSec LAPI | `dashboards/crowdsec-*.json`, crowdsecurity `grafana-dashboards` `dashboards_v5` |
+| CloudNativePG | the CNPG operator chart (`grafanaDashboard.create`, ConfigMap in `cnpg-system`), matches the operator version |
+
+The JSON files become ConfigMaps through `kustomization.yaml` here (label
+`grafana_dashboard: "1"`; Grafana's sidecar reads all namespaces). A new
+YAML file in this folder must be listed in that file's `resources`.
+
+Changed from upstream (fetched 2026-12-23):
+
+- CrowdSec: `${DS_PROMETHEUS}` -> `prometheus` (data source uid; they have
+  no data source variable), `cs_bucket_created_total` ->
+  `cs_bucket_instantiation_total` (renamed in CrowdSec), and in the LAPI
+  dashboard `endpoint` -> `exported_endpoint` (the ServiceMonitor's own
+  `endpoint` label wins; the chart has no honorLabels option).
+- All: `__inputs`/`__requires` removed, `id` null.
+- Traefik's needs Traefik's own `service` label: `honorLabels: true` on its
+  ServiceMonitor (`../traefik/release.yaml`).

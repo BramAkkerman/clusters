@@ -127,7 +127,10 @@ spec:
     metrics:
       prometheus:
         service: {enabled: true}
-        serviceMonitor: {enabled: true}
+        # honorLabels: keep Traefik's own `service` label (the router's
+        # backend). Without it Prometheus renames it to exported_service and
+        # the Traefik dashboard and the TraefikHigh5xxRate alert find nothing.
+        serviceMonitor: {enabled: true, honorLabels: true}
     ports:
       # From trusted sources the PROXY header is optional, so in-cluster
       # clients and LB health checks keep working without one. After

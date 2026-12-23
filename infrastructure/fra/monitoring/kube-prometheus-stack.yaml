@@ -129,6 +129,86 @@ spec:
                 annotations:
                   summary: Flux object not Ready for 30 minutes.
                   description: '{{ $labels.customresource_kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} has been not Ready for 30 minutes.'
+      # On the metrics scraped since 2026-12-23 (Traefik, CNPG, CrowdSec).
+      # Up/down of apps is Kuma's job; these catch what Kuma can't see.
+      # Baselines 2026-12-23: no 5xx in 24h, certs 45-89 days left, Postgres
+      # max 9 of 100 connections, CrowdSec reads ~0.1 log lines/s at least
+      # (Kuma's checks alone keep Traefik's log going), bouncers poll LAPI
+      # every minute.
+      meneerak-services:
+        groups:
+          - name: meneerak-services
+            rules:
+              # Real users getting errors: > 10% 5xx and more than about one
+              # a minute (so a single failed Kuma probe isn't enough).
+              # `service` is Traefik's own label (honorLabels on its
+              # ServiceMonitor), e.g. gitea-gitea-http-3000@kubernetes.
+              - alert: TraefikHigh5xxRate
+                expr: |
+                  (
+                    sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[5m]))
+                    / sum by (service) (rate(traefik_service_requests_total[5m]))
+                    > 0.1
+                  )
+                  and sum by (service) (rate(traefik_service_requests_total{code=~"5.."}[5m])) > 0.02
+                for: 10m
+                labels: {severity: warning}
+                annotations:
+                  summary: Many 5xx responses from one backend.
+                  description: '{{ $labels.service }}: {{ $value | humanizePercentage }} of requests got a 5xx in the last 5 minutes, for 10 minutes now.'
+              # cert-manager renews 30 days before expiry, so < 14 days
+              # means renewal has failed for over two weeks.
+              - alert: TLSCertificateExpiringSoon
+                expr: (max by (cn) (traefik_tls_certs_not_after) - time()) < 14 * 86400
+                for: 1h
+                labels: {severity: warning}
+                annotations:
+                  summary: A certificate Traefik serves expires within 14 days.
+                  description: 'Certificate for {{ $labels.cn }} expires in {{ $value | humanizeDuration }}; cert-manager should have renewed it. Check `kubectl get certificate -A`.'
+              - alert: PostgresDown
+                expr: cnpg_collector_up == 0
+                for: 5m
+                labels: {severity: critical}
+                annotations:
+                  summary: CNPG Postgres instance not answering.
+                  description: 'Postgres {{ $labels.namespace }}/{{ $labels.pod }}: the metrics exporter can''t reach the database for 5 minutes.'
+              - alert: PostgresConnectionsNearLimit
+                expr: |
+                  sum by (namespace, pod) (cnpg_backends_total)
+                  / on (namespace, pod) max by (namespace, pod) (cnpg_pg_settings_setting{name="max_connections"})
+                  > 0.8
+                for: 10m
+                labels: {severity: warning}
+                annotations:
+                  summary: Postgres over 80% of max_connections.
+                  description: 'Postgres {{ $labels.namespace }}/{{ $labels.pod }} uses {{ $value | humanizePercentage }} of max_connections; new connections fail at 100%.'
+              # WAL files waiting for the barman archive (S3). They pile up on
+              # the volume until it's full. backup-check sees this once a
+              # day; this sees it within the hour.
+              - alert: PostgresWALArchivingStuck
+                expr: cnpg_collector_pg_wal_archive_status{value="ready"} > 10
+                for: 30m
+                labels: {severity: warning}
+                annotations:
+                  summary: Postgres WAL archiving is behind.
+                  description: 'Postgres {{ $labels.namespace }}/{{ $labels.pod }} has {{ $value }} WAL files waiting to be archived for 30 minutes. Check the Cluster''s ContinuousArchiving condition and the S3 target.'
+              # CrowdSec silently stops protecting if the agents stop reading
+              # Traefik's logs (log path change) or the Traefik bouncer
+              # plugin stops polling LAPI. LAPI itself down: TargetDown.
+              - alert: CrowdSecNotReadingLogs
+                expr: (sum(rate(cs_filesource_hits_total[30m])) or vector(0)) == 0
+                for: 30m
+                labels: {severity: warning}
+                annotations:
+                  summary: CrowdSec agents read no log lines.
+                  description: No CrowdSec agent has read a log line in 30 minutes, while Traefik always has traffic (Kuma). Check the agents' acquisition (Traefik pod log paths).
+              - alert: CrowdSecBouncerSilent
+                expr: (sum(rate(cs_lapi_bouncer_requests_total[15m])) or vector(0)) == 0
+                for: 15m
+                labels: {severity: warning}
+                annotations:
+                  summary: Traefik's CrowdSec bouncer doesn't poll LAPI.
+                  description: No bouncer request reached CrowdSec LAPI in 15 minutes; new bans don't reach Traefik. Check the bouncer plugin's logs in Traefik.
 
     prometheusOperator:
       podLabels: {meneerak.nl/stack: observability}

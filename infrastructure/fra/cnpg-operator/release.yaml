@@ -30,3 +30,11 @@ spec:
     resources:
       requests: {cpu: 10m, memory: 64Mi}
       limits: {memory: 256Mi}
+    # Operator metrics (PodMonitor) and the CloudNativePG dashboard that
+    # matches this chart version, as a ConfigMap in cnpg-system (Grafana's
+    # sidecar reads all namespaces). The clusters' own metrics come from
+    # `monitoring.enablePodMonitor` in each Cluster.
+    monitoring:
+      podMonitorEnabled: true
+      grafanaDashboard:
+        create: true

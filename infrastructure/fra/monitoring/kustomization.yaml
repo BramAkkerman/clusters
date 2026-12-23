@@ -1,0 +1,35 @@
+# Explicit since 2026-12-23 (before: Flux generated one from the YAML files
+# here). Needed for the dashboards: a ConfigMap per JSON file, which
+# Grafana's sidecar loads (label grafana_dashboard: "1", any namespace).
+# A new YAML file in this folder must be added to resources below.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - source.yaml
+  - external-secrets.yaml
+  - kube-prometheus-stack.yaml
+  - loki.yaml
+  - alloy.yaml
+  - flux-podmonitor.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+configMapGenerator:
+  # Upstream dashboards, adapted (see README "Dashboards").
+  - name: dashboard-traefik
+    namespace: monitoring
+    files: [dashboards/traefik.json]
+  - name: dashboard-flux-cluster
+    namespace: monitoring
+    files: [dashboards/flux-cluster.json]
+  - name: dashboard-flux-control-plane
+    namespace: monitoring
+    files: [dashboards/flux-control-plane.json]
+  - name: dashboard-crowdsec-overview
+    namespace: monitoring
+    files: [dashboards/crowdsec-overview.json]
+  - name: dashboard-crowdsec-lapi
+    namespace: monitoring
+    files: [dashboards/crowdsec-lapi.json]
