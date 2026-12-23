@@ -16,6 +16,10 @@ spec:
       # enablePDB below.
       cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
   instances: 1
+  # PodMonitor for the monitoring stack (cnpg_* metrics: replication, WAL
+  # archiving, database size). Doesn't restart the instance.
+  monitoring:
+    enablePodMonitor: true
   # No PodDisruptionBudget (2026-12-18): with one instance CNPG's PDB allows
   # 0 disruptions, so the cluster-autoscaler could never empty the node this
   # pod runs on (an idle 4th node stayed up for days). Cost: when the

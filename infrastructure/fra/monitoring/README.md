@@ -61,9 +61,10 @@ Left out on purpose:
 
 ## Alerts
 
-**Mails are off since 2026-12-22**: the root route goes to the `null`
-receiver (`external-secrets.yaml`); set it back to `email` to turn them on.
-Alerts still show in Grafana (Alerting) and Alertmanager.
+Mails were off 2026-12-22/23 (root route to the `null` receiver in
+`external-secrets.yaml`) while the first-day alerts got fixed, see
+`plans.md` in the personal repo. Same switch if it gets noisy again; alerts
+still show in Grafana (Alerting) and Alertmanager.
 
 Alertmanager mails `warning` and `critical` alerts through Cyso's TES
 (formerly pidge; `ams.ingress.simplemailservice.eu:587`, STARTTLS, from
@@ -74,7 +75,9 @@ mail. `info` alerts (e.g. CPUThrottlingHigh), `Watchdog` and
 `alertmanager-config` ExternalSecret (`external-secrets.yaml`), not by the
 chart, so login and recipient stay out of git.
 
-Own rules: `additionalPrometheusRulesMap` in `kube-prometheus-stack.yaml`.
+Own rules: `additionalPrometheusRulesMap` in `kube-prometheus-stack.yaml`:
+`ContainerOOMKilled` (any OOM kill, 10 min window) and
+`FluxResourceNotReady` (a Flux object not Ready for 30 min).
 Now only NodeSystemSaturation, split in two: the upstream threshold (load
 per CPU > 2 for 15 min) on every node except worker-media, and > 4 for 1 h
 on worker-media (`NodeSystemSaturationMedia`), where downloads keep the
@@ -141,3 +144,19 @@ kubectl -n monitoring logs deploy/alloy | tail    # pushing to Loki without erro
   kubectl -n monitoring patch alertmanager kps-alertmanager --type=json -p='[{"op":"remove","path":"/metadata/finalizers"}]'
   ```
   The Prometheus volume survives (StatefulSet volume claim, not a chart object).
+
+## Scraped besides Kubernetes itself (since 2026-12-23)
+
+| What | How |
+|---|---|
+| Traefik | chart `metrics.prometheus.service` + `serviceMonitor` (`../traefik/release.yaml`) |
+| CrowdSec LAPI + agents | chart `lapi/agent.metrics.serviceMonitor` (`../crowdsec/release.yaml`), port 6060 |
+| CNPG (Gitea, Dawarich) | `spec.monitoring.enablePodMonitor` in each `postgresql-cluster.yaml` |
+| Flux controllers | `flux-podmonitor.yaml` |
+| Flux object status | kube-state-metrics `customResourceState` -> `gotk_resource_info` |
+
+No dashboards for these yet (Grafana's Explore works). On a rebuild from
+scratch the Traefik and CrowdSec charts may skip their ServiceMonitor when
+the CRD doesn't exist yet (installed before this stack): reconcile those
+HelmReleases once more afterwards.
+

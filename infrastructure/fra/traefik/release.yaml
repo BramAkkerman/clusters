@@ -122,6 +122,12 @@ spec:
         # Prefix without "alpha": external-dns >= v0.22 ignores the old one
         # (it did until 2026-12-22, so vpn only survived thanks to upsert-only).
         external-dns.kubernetes.io/hostname: vpn.meneerak.nl
+    # Prometheus metrics (entrypoint "metrics", :9100, on by default) get a
+    # ClusterIP Service + ServiceMonitor for the monitoring stack.
+    metrics:
+      prometheus:
+        service: {enabled: true}
+        serviceMonitor: {enabled: true}
     ports:
       # From trusted sources the PROXY header is optional, so in-cluster
       # clients and LB health checks keep working without one. After

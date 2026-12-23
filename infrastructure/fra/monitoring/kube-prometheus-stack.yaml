@@ -100,6 +100,35 @@ spec:
                 annotations:
                   summary: Media node load per core above 4 for an hour.
                   description: 'Load per core on the worker-media node ({{ $labels.instance }}) has been above 4 for an hour, now {{ printf "%.2f" $value }}. Downloads alone stay below that; something is stuck or runaway.'
+      # Incidents from MEMORY.md that the default rules don't cover. (Disk
+      # filling: KubePersistentVolumeFillingUp and NodeFilesystemSpaceFillingUp
+      # are default rules; Cinder volumes report kubelet_volume_stats.
+      # Startup-probe kill loops: KubePodCrashLooping, default.)
+      meneerak-apps:
+        groups:
+          - name: meneerak-apps
+            rules:
+              # A container that hits its memory limit is killed, restarts and
+              # looks fine (Immich's rclone leak, 2026-08). Once is enough to
+              # want to know.
+              - alert: ContainerOOMKilled
+                expr: |
+                  (increase(kube_pod_container_status_restarts_total[10m]) >= 1)
+                  and on (namespace, pod, container)
+                  kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+                labels: {severity: warning}
+                annotations:
+                  summary: Container killed for using too much memory.
+                  description: '{{ $labels.namespace }}/{{ $labels.pod }} container {{ $labels.container }} was OOM-killed in the last 10 minutes (memory limit reached).'
+              # Flux object not Ready for 30 min (normal updates are shorter),
+              # from kube-state-metrics' custom resource state (above).
+              - alert: FluxResourceNotReady
+                expr: gotk_resource_info{ready="False", suspended!="true"} == 1
+                for: 30m
+                labels: {severity: warning}
+                annotations:
+                  summary: Flux object not Ready for 30 minutes.
+                  description: '{{ $labels.customresource_kind }} {{ $labels.exported_namespace }}/{{ $labels.name }} has been not Ready for 30 minutes.'
 
     prometheusOperator:
       podLabels: {meneerak.nl/stack: observability}
@@ -120,6 +149,12 @@ spec:
       resources:
         requests: {cpu: 20m, memory: 64Mi}
         limits: {memory: 192Mi}
+      # The config-reloader sidecar the operator adds to Prometheus and
+      # Alertmanager (~20Mi each). Had no limit.
+      prometheusConfigReloader:
+        resources:
+          requests: {cpu: 5m, memory: 24Mi}
+          limits: {memory: 64Mi}
 
     prometheus:
       prometheusSpec:
@@ -209,6 +244,103 @@ spec:
       resources:
         requests: {cpu: 10m, memory: 64Mi}
         limits: {memory: 192Mi}
+      # Flux status as metrics (gotk_resource_info{ready=...}), the setup
+      # from Flux's own monitoring docs. Feeds the FluxResourceNotReady alert
+      # below. Flux controllers themselves: flux-podmonitor.yaml.
+      rbac:
+        extraRules:
+          - apiGroups: [source.toolkit.fluxcd.io, kustomize.toolkit.fluxcd.io, helm.toolkit.fluxcd.io]
+            resources: [gitrepositories, helmrepositories, helmcharts, ocirepositories, kustomizations, helmreleases]
+            verbs: [list, watch]
+      customResourceState:
+        enabled: true
+        config:
+          spec:
+            resources:
+              - groupVersionKind: {group: kustomize.toolkit.fluxcd.io, version: v1, kind: Kustomization}
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, "[type=Ready]", status]
+                      suspended: [spec, suspend]
+              - groupVersionKind: {group: helm.toolkit.fluxcd.io, version: v2, kind: HelmRelease}
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, "[type=Ready]", status]
+                      suspended: [spec, suspend]
+              - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: GitRepository}
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, "[type=Ready]", status]
+                      suspended: [spec, suspend]
+              - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: HelmRepository}
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, "[type=Ready]", status]
+                      suspended: [spec, suspend]
+              - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: HelmChart}
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, "[type=Ready]", status]
+                      suspended: [spec, suspend]
+              - groupVersionKind: {group: source.toolkit.fluxcd.io, version: v1, kind: OCIRepository}
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, "[type=Ready]", status]
+                      suspended: [spec, suspend]
 
     # Gardener already runs a node-exporter (port 16909), but without the
     # network collectors; this one listens on 9100 and feeds the dashboards.
@@ -248,6 +380,10 @@ spec:
       # Small volume for the SQLite DB (users, hand-made dashboards).
       # Provisioned dashboards come from ConfigMaps and need no volume.
       # RWO volume, so Recreate instead of a rolling update.
+      initChownData:
+        resources:
+          requests: {cpu: 5m, memory: 16Mi}
+          limits: {memory: 64Mi}
       persistence:
         enabled: true
         storageClassName: default

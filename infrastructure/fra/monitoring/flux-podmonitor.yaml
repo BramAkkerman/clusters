@@ -1,0 +1,20 @@
+# Flux controllers' own metrics (reconcile durations and errors), as in
+# Flux's monitoring docs. Port http-prom (8080) is open to other namespaces
+# by Flux's own allow-scraping NetworkPolicy. Flux object status
+# (Ready/not Ready) comes from kube-state-metrics instead, see
+# kube-prometheus-stack.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: flux-system
+  namespace: flux-system
+spec:
+  namespaceSelector:
+    matchNames: [flux-system]
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [helm-controller, kustomize-controller, notification-controller, source-controller]
+  podMetricsEndpoints:
+    - port: http-prom

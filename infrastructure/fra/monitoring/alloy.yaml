@@ -55,6 +55,11 @@ spec:
               podAffinityTerm:
                 labelSelector: {matchLabels: {meneerak.nl/stack: observability}}
                 topologyKey: kubernetes.io/hostname
+    # The config-reloader sidecar (~20Mi). Chart sets only a request.
+    configReloader:
+      resources:
+        requests: {cpu: 5m, memory: 24Mi}
+        limits: {memory: 64Mi}
     alloy:
       resources:
         requests: {cpu: 30m, memory: 128Mi}

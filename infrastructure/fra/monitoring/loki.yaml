@@ -85,3 +85,8 @@ spec:
     lokiCanary: {enabled: false}
     test: {enabled: false}
     minio: {enabled: false}
+    # The rules sidecar loads alert rules for Loki's ruler from ConfigMaps;
+    # there are none (alerts come from Prometheus). It used ~75Mi with no
+    # memory limit.
+    sidecar:
+      rules: {enabled: false}
