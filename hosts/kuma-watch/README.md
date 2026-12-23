@@ -5,6 +5,7 @@ the fra cluster it watches: if the cluster goes down, so does Kuma, and
 nobody hears about it. This VM runs a second, minimal Kuma somewhere else
 that checks only the primary one and mails when it's gone.
 
+- Public IP **81.24.11.237** (since 2026-12-23).
 - Cyso Cloud **ams2** (a different region from the fra cluster), smallest
   flavor, Ubuntu 24.04, Docker Compose. Not Kubernetes, no Flux: one
   container, these files are the whole config.
