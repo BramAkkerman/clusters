@@ -7,7 +7,9 @@ that checks only the primary one and mails when it's gone.
 
 - Public IP **81.24.11.237** (since 2026-12-23).
 - Cyso Cloud **ams2** (a different region from the fra cluster), smallest
-  flavor, Ubuntu 24.04, Docker Compose. Not Kubernetes, no Flux: one
+  flavor, Ubuntu 24.04, Docker Compose. Directly on network `public` (the
+  port's own address, no floating IP: those only work behind a router).
+  SSH: user `ubuntu`, key `~/.ssh/kuma`. Not Kubernetes, no Flux: one
   container, these files are the whole config.
 - Only SSH is open (Cyso security group + ufw). The UI listens on
   127.0.0.1 and is reached through an SSH tunnel. No DNS record, no
@@ -43,12 +45,12 @@ reachable through the cluster's LB and Traefik. Don't point the check at
    (`apps/uptime-kuma/watch-ingress.yaml` and `push-ingress.yaml`).
 3. **Start Kuma:**
    ```
-   scp compose.yaml push-heartbeat.sh ubuntu@<ip>:/tmp/
-   ssh ubuntu@<ip> 'sudo install -m 644 /tmp/compose.yaml /opt/kuma-watch/ \
+   scp -i ~/.ssh/kuma compose.yaml push-heartbeat.sh ubuntu@81.24.11.237:/tmp/
+   ssh -i ~/.ssh/kuma ubuntu@81.24.11.237 'sudo install -m 644 /tmp/compose.yaml /opt/kuma-watch/ \
      && sudo install -m 755 /tmp/push-heartbeat.sh /usr/local/bin/ \
-     && cd /opt/kuma-watch && sudo docker compose up -d'
+     && sudo docker compose -f /opt/kuma-watch/compose.yaml up -d'
    ```
-4. **UI:** `ssh -L 3001:127.0.0.1:3001 ubuntu@<ip>`, open
+4. **UI:** `ssh -i ~/.ssh/kuma -L 3001:127.0.0.1:3001 ubuntu@81.24.11.237`, open
    http://localhost:3001. Setup wizard: embedded SQLite, an admin user
    (store it in Vaultwarden).
 5. **Notification** (Settings → Notifications, "Default enabled"): SMTP,
@@ -60,7 +62,7 @@ reachable through the cluster's LB and Traefik. Don't point the check at
    VM" (interval 300 s), copy its push URL **without** the `?status=...`
    part, then on the VM:
    ```
-   ssh ubuntu@<ip>
+   ssh -i ~/.ssh/kuma ubuntu@81.24.11.237
    sudo install -d -m 700 /etc/kuma-watch
    sudo sh -c 'umask 077; cat > /etc/kuma-watch/push-url'   # paste URL, Enter, Ctrl-D
    echo '* * * * * root /usr/local/bin/push-heartbeat.sh' | sudo tee /etc/cron.d/kuma-watch
@@ -71,7 +73,8 @@ reachable through the cluster's LB and Traefik. Don't point the check at
 - Security updates and reboots (04:30) are automatic; Kuma comes back by
   its restart policy.
 - Kuma updates: bump the tag in `compose.yaml` together with
-  `apps/uptime-kuma`, copy it over, `sudo docker compose pull && sudo
-  docker compose up -d`.
+  `apps/uptime-kuma`, copy it over, then `C="sudo docker compose -f
+  /opt/kuma-watch/compose.yaml"; $C pull && $C up -d` (`/opt/kuma-watch` is
+  root-only, so `-f` instead of `cd`).
 - No backup: losing the VM means redoing steps 4-7 (a few minutes).
 - IP changes: update both allowlists in `apps/uptime-kuma`.
