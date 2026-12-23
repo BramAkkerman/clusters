@@ -51,7 +51,7 @@ reachable through the cluster's LB and Traefik. Don't point the check at
      && sudo docker compose -f /opt/kuma-watch/compose.yaml up -d'
    ```
 4. **UI:** `ssh -i ~/.ssh/kuma -L 3001:127.0.0.1:3001 ubuntu@81.24.11.237`, open
-   http://localhost:3001. Setup wizard: embedded SQLite, an admin user
+   http://localhost:3001. Setup wizard: SQLite, an admin user
    (store it in Vaultwarden).
 5. **Notification** (Settings → Notifications, "Default enabled"): SMTP,
    host `ams.ingress.simplemailservice.eu`, port 587, security STARTTLS,
