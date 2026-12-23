@@ -87,7 +87,15 @@ OpenBao's `bound_claims` can't match, so the `openbao-admin` role isn't
 what's checked. To add someone, add their `sub` to the role's
 `bound_claims` list.
 
-No public ingress: reach it with a port-forward (or over the VPN).
+No public ingress. Two ways in:
+
+- **VPN on**: `export BAO_ADDR=http://10.8.0.1:8200` (UI at
+  `http://10.8.0.1:8200/ui`), through a proxy in the wg-easy pod (apps
+  repo `wireguard/README.md`, "OpenBao over the VPN"). The UI's OIDC login
+  needs `http://10.8.0.1:8200/ui/vault/auth/oidc/oidc/callback` in the
+  Zitadel app's redirect URIs and the role's `allowed_redirect_uris`; the
+  CLI's localhost callback works as is.
+- **Port-forward**:
 
 ```sh
 kubectl --context ak-fra-oidc -n openbao port-forward svc/openbao 8200:8200
