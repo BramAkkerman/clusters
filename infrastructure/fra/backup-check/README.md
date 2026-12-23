@@ -11,7 +11,7 @@ What it checks (`cronjob.yaml`, script inline):
 
 - **k8up**: every `Schedule` has a snapshot newer than 26h (2h for hourly
   ones: OpenBao), the latest finished `Backup` succeeded, and its pod log has
-  no unreadable files besides the expected ones (`lost+found`, wg-easy's
+  no unreadable files besides the expected ones (`lost+found`, *arr `logs.db-shm`/`-wal` that vanish mid-backup, wg-easy's
   `wg0.conf`, see `../k8up/README.md`).
 - **CNPG Postgres** (Gitea, Dawarich): `ContinuousArchiving` is True and the
   last completed base backup is newer than 26h.

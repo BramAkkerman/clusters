@@ -133,7 +133,9 @@ through a gate before anything else.
   to the app's uid (OpenCloud, Filestash, media use 1000). Check the first
   run's log for errors.
 - **Expected errors**: `lost+found` (root-only) on every volume; wg-easy's
-  `wg0.conf` (root 0600, rebuilt from its DB on start).
+  `wg0.conf` (root 0600, rebuilt from its DB on start); Radarr/Sonarr
+  `logs.db-shm`/`-wal`, which SQLite deletes when the log DB closes, sometimes
+  between restic's scan and read (first seen 2026-12-23; only log data).
 - RWO volumes: k8up places the backup pod on the node the volume is
   attached to by itself; only the hand-made CronJobs need `podAffinity`.
 - The "prometheus send failed" error in every backup log is k8up trying to

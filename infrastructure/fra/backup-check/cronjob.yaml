@@ -20,7 +20,10 @@ data:
     HOUR = timedelta(hours=2)        # hourly jobs (OpenBao)
     NEW = timedelta(hours=26)        # skip things created less than this ago
     # restic errors that are expected and harmless, see k8up/README.md
-    EXPECTED = re.compile(r"/lost\+found$|/wg-easy-data/wg0\.conf$")
+    # *arr logs.db-shm/-wal: Radarr/Sonarr close their log DB now and then and
+    # SQLite deletes these between restic's scan and read. Only log DBs; the
+    # real DBs are covered by consistent dumps (media-config-db-dump).
+    EXPECTED = re.compile(r"/lost\+found$|/wg-easy-data/wg0\.conf$|/logs\.db-(shm|wal)$")
     DUMP_CRONJOBS = os.environ.get("DUMP_CRONJOBS", "").split()
     # CNPG clusters outside this cluster (zitadel-vm), checked in S3 directly:
     # "<destinationPath prefix>/<cluster name>" entries
