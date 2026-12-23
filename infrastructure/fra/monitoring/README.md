@@ -74,6 +74,12 @@ mail. `info` alerts (e.g. CPUThrottlingHigh), `Watchdog` and
 `alertmanager-config` ExternalSecret (`external-secrets.yaml`), not by the
 chart, so login and recipient stay out of git.
 
+Own rules: `additionalPrometheusRulesMap` in `kube-prometheus-stack.yaml`.
+Now only NodeSystemSaturation, split in two: the upstream threshold (load
+per CPU > 2 for 15 min) on every node except worker-media, and > 4 for 1 h
+on worker-media (`NodeSystemSaturationMedia`), where downloads keep the
+load high. The upstream rule is in `defaultRules.disabled`.
+
 A noisy alert: turn it off in `defaultRules.disabled` (by alert name) with a
 comment why, or fix what it points at. Silence for a while: Alertmanager UI
 via `kubectl -n monitoring port-forward svc/kps-alertmanager 9093`.

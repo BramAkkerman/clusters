@@ -59,6 +59,47 @@ spec:
         # pods don't fit, so this would just be permanently on.
         KubeMemoryOvercommit: true
         KubeCPUOvercommit: true
+        # Replaced by the two rules in additionalPrometheusRulesMap below.
+        NodeSystemSaturation: true
+
+    # Own rules. NodeSystemSaturation (load per CPU > 2 for 15 min) as
+    # upstream, except on the worker-media node: downloads (VPN crypto in the
+    # kernel, iowait) push it over 2 a quarter of the time (2026-12-22/23:
+    # sustained 15 min up to 3.6, 1 h up to 2.4). There it's > 4 for 1 h, so
+    # a node that's really stuck still alerts. The node is matched by name
+    # (node_uname_info), not by IP: survives node replacement.
+    additionalPrometheusRulesMap:
+      meneerak-node:
+        groups:
+          - name: meneerak-node
+            rules:
+              - alert: NodeSystemSaturation
+                expr: |
+                  (
+                    node_load1{job="node-exporter"}
+                    / count without (cpu, mode) (node_cpu_seconds_total{job="node-exporter", mode="idle"})
+                    > 2
+                  )
+                  unless on (instance) node_uname_info{nodename=~".*-worker-media-.*"}
+                for: 15m
+                labels: {severity: warning}
+                annotations:
+                  summary: System saturated, load per core is very high.
+                  description: 'System load per core at {{ $labels.instance }} has been above 2 for the last 15 minutes, is currently at {{ printf "%.2f" $value }}.'
+                  runbook_url: https://runbooks.prometheus-operator.dev/runbooks/node/nodesystemsaturation
+              - alert: NodeSystemSaturationMedia
+                expr: |
+                  (
+                    node_load1{job="node-exporter"}
+                    / count without (cpu, mode) (node_cpu_seconds_total{job="node-exporter", mode="idle"})
+                    > 4
+                  )
+                  and on (instance) node_uname_info{nodename=~".*-worker-media-.*"}
+                for: 1h
+                labels: {severity: warning}
+                annotations:
+                  summary: Media node load per core above 4 for an hour.
+                  description: 'Load per core on the worker-media node ({{ $labels.instance }}) has been above 4 for an hour, now {{ printf "%.2f" $value }}. Downloads alone stay below that; something is stuck or runaway.'
 
     prometheusOperator:
       podLabels: {meneerak.nl/stack: observability}
